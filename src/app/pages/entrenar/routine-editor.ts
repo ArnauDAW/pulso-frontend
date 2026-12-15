@@ -85,11 +85,10 @@ interface Row {
               </span>
             </label>
             <label><span>{{ 'Descanso (s)' | t }}</span><input type="number" min="0" max="600" step="15" [name]="'r' + i" [(ngModel)]="row.restSeconds" /></label>
-            @if (row.exercise.usesWeight) {
-              <label><span>{{ 'Peso (kg)' | t }}</span><input type="number" min="0" max="999" step="0.5" [name]="'w' + i" [(ngModel)]="row.targetWeightKg" placeholder="—" /></label>
-            } @else {
-              <span class="noweight">{{ 'Sin peso' | t }}</span>
-            }
+            <label>
+              <span>{{ (row.exercise.usesWeight ? 'Peso (kg)' : 'Lastre (kg)') | t }}</span>
+              <input type="number" min="0" max="999" step="0.5" [name]="'w' + i" [(ngModel)]="row.targetWeightKg" [placeholder]="row.exercise.usesWeight ? '—' : '0'" />
+            </label>
             <div class="row-actions">
               <button type="button" [disabled]="first" (click)="move(i, -1)" aria-label="Subir">↑</button>
               <button type="button" [disabled]="last" (click)="move(i, 1)" aria-label="Bajar">↓</button>
@@ -153,7 +152,6 @@ interface Row {
     .row-name span { color: var(--muted); font-size: 12px; }
     .pair { display: flex; align-items: center; gap: 4px; }
     .pair input { width: 54px; }
-    .noweight { align-self: center; color: var(--muted); font-size: 12px; }
     .row-actions { display: flex; gap: 4px; }
     .row-actions button { width: 30px; height: 34px; border: 1px solid var(--sand); border-radius: 8px; background: var(--paper); cursor: pointer; font-weight: 800; }
     .row-actions button:disabled { opacity: 0.35; cursor: default; }

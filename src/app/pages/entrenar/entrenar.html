@@ -452,7 +452,7 @@
                     <strong>{{ x.name }}</strong>
                     <span class="sets">
                       @for (set of x.sets; track set.setNumber) {
-                        <span>{{ x.usesWeight ? num(set.weightKg) + '×' + set.reps : set.reps }}</span>
+                        <span>{{ x.usesWeight || set.weightKg > 0 ? num(set.weightKg) + '×' + set.reps : set.reps }}</span>
                       }
                     </span>
                   </div>

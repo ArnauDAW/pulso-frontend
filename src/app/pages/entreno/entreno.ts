@@ -213,7 +213,7 @@ export class Entreno implements OnInit, OnDestroy {
         sets: Array.from({ length: x.sets }, (_, i) => {
           const prev = last?.sets[i] ?? last?.sets[last.sets.length - 1];
           return {
-            weight: x.usesWeight ? (x.targetWeightKg ?? prev?.weightKg ?? null) : 0,
+            weight: x.targetWeightKg ?? (x.usesWeight ? (prev?.weightKg ?? null) : prev?.weightKg || null),
             reps: null,
             done: false,
           };
@@ -280,7 +280,7 @@ export class Entreno implements OnInit, OnDestroy {
     const last = this.last().get(item.exerciseId);
     const s = last?.sets[index];
     if (!s) return '—';
-    return this.usesWeight(item) ? `${this.num(s.weightKg)} × ${s.reps}` : `${s.reps}`;
+    return this.usesWeight(item) || Number(s.weightKg) > 0 ? `${this.num(s.weightKg)} × ${s.reps}` : `${s.reps}`;
   }
 
   repsHint(item: LogExercise, index: number): number {
@@ -292,9 +292,12 @@ export class Entreno implements OnInit, OnDestroy {
     const set = item.sets[index];
     if (!set.done) {
       if (set.reps === null || (set.reps as unknown) === '') set.reps = this.repsHint(item, index);
-      if (this.usesWeight(item) && (set.weight === null || (set.weight as unknown) === '')) {
-        this.error.set('Pon el peso de la serie antes de marcarla.');
-        return;
+      if (set.weight === null || (set.weight as unknown) === '') {
+        if (this.usesWeight(item)) {
+          this.error.set('Pon el peso de la serie antes de marcarla.');
+          return;
+        }
+        set.weight = 0; // sin lastre
       }
       this.error.set('');
       set.done = true;
@@ -390,7 +393,7 @@ export class Entreno implements OnInit, OnDestroy {
       repsMax: cardio ? 20 : 12,
       restSeconds: cardio ? 0 : 90,
       sets: Array.from({ length: cardio ? 1 : 3 }, (_, i) => ({
-        weight: e.usesWeight ? (last?.sets[i]?.weightKg ?? last?.sets[0]?.weightKg ?? null) : 0,
+        weight: e.usesWeight ? (last?.sets[i]?.weightKg ?? last?.sets[0]?.weightKg ?? null) : last?.sets[i]?.weightKg || null,
         reps: null,
         done: false,
       })),

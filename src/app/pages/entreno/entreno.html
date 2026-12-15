@@ -91,11 +91,7 @@
             <div class="set head">
               <span>#</span>
               <span>{{ 'Anterior' | t }}</span>
-              @if (usesWeight(item)) {
-                <span>kg</span>
-              } @else {
-                <span></span>
-              }
+              <span>kg</span>
               <span>{{ (isCardio(item) ? 'Min' : 'Reps') | t }}</span>
               <span>✓</span>
             </div>
@@ -103,11 +99,9 @@
               <div class="set" [class.done]="set.done">
                 <span class="n" [class.pr]="isPr(item, j)" [attr.title]="isPr(item, j) ? 'Nuevo récord' : null">{{ isPr(item, j) ? '🏆' : j + 1 }}</span>
                 <span class="prev">{{ previous(item, j) }}</span>
-                @if (usesWeight(item)) {
-                  <input type="number" inputmode="decimal" min="0" max="999" step="0.5" [(ngModel)]="set.weight" (ngModelChange)="persist()" [disabled]="set.done" aria-label="Peso" />
-                } @else {
-                  <span></span>
-                }
+                <!-- Siempre se puede poner el peso; en ejercicios sin carga es el lastre (vacío = 0) -->
+                <input type="number" inputmode="decimal" min="0" max="999" step="0.5" [(ngModel)]="set.weight" (ngModelChange)="persist()" [disabled]="set.done" aria-label="Peso"
+                  [placeholder]="usesWeight(item) ? '' : '0'" [attr.title]="usesWeight(item) ? null : 'Lastre opcional (chaleco, cinturón…)'" />
                 <input type="number" inputmode="numeric" min="0" max="200" [placeholder]="repsHint(item, j)" [(ngModel)]="set.reps" (ngModelChange)="persist()" [disabled]="set.done" aria-label="Repeticiones" />
                 <button type="button" class="check" [class.on]="set.done" (click)="toggleDone(item, j)" [attr.aria-label]="set.done ? 'Desmarcar serie' : 'Marcar serie hecha'">✓</button>
                 @if (!set.done && item.sets.length > 1) {
