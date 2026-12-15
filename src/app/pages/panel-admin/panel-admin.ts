@@ -52,6 +52,7 @@ import { formatPhone, initials } from './client-format';
 import { AdminFinanzas } from './admin-finanzas/admin-finanzas';
 import { AdminRecomendador } from './admin-recomendador/admin-recomendador';
 import { AdminSesiones } from './admin-sesiones/admin-sesiones';
+import { AdminGrupos } from './admin-grupos/admin-grupos';
 import { RescheduleDialog } from '../../shared/components/reschedule-dialog/reschedule-dialog';
 import { AdminHorario } from './admin-horario/admin-horario';
 import { DialogHost, Dialogs } from '../../shared/panel/dialogs';
@@ -85,6 +86,7 @@ type AdminSection =
   | 'socios'
   | 'clases'
   | 'sesiones'
+  | 'grupos'
   | 'recomendador'
   | 'apertura'
   | 'actividad'
@@ -92,7 +94,7 @@ type AdminSection =
   | 'cuenta';
 
 const SECTIONS: AdminSection[] = [
-  'resumen', 'reservas', 'socios', 'clases', 'sesiones', 'recomendador', 'apertura', 'actividad', 'finanzas', 'cuenta',
+  'resumen', 'reservas', 'socios', 'clases', 'sesiones', 'grupos', 'recomendador', 'apertura', 'actividad', 'finanzas', 'cuenta',
 ];
 
 /** Alto de una hora en el calendario. */
@@ -145,6 +147,7 @@ function normalizeText(value: string): string {
     AdminFinanzas,
     AdminRecomendador,
     AdminSesiones,
+    AdminGrupos,
     AdminHorario,
     RescheduleDialog,
     DialogHost,
@@ -671,6 +674,7 @@ export class PanelAdmin {
     { id: 'socios', label: 'Socios', icon: 'users', group: 'dia' },
     { id: 'clases', label: 'Clases', icon: 'dumbbell', group: 'oferta' },
     { id: 'sesiones', label: 'Sesiones', icon: 'grid', group: 'oferta' },
+    { id: 'grupos', label: 'Grupos', icon: 'users', group: 'oferta' },
     { id: 'recomendador', label: 'Rutinas', icon: 'sparkle', group: 'oferta' },
     { id: 'apertura', label: 'Apertura', icon: 'clock', group: 'negocio' },
     { id: 'finanzas', label: 'Finanzas', icon: 'chart', group: 'negocio' },

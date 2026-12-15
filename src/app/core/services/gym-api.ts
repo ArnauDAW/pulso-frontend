@@ -327,6 +327,10 @@ export interface BookingResponse {
   cancelledByGym?: boolean;
   /** Clase particular a la carta (el socio eligió actividad, día y hora). */
   privateSession?: boolean;
+  /** Reserva hecha por un grupo de entreno y respuesta del socio (null: sin responder). */
+  groupId?: number | null;
+  groupName?: string | null;
+  attendanceConfirmed?: boolean | null;
 }
 
 /** Actividad que se puede pedir como clase particular. */
@@ -339,6 +343,62 @@ export interface PrivateActivity {
 }
 
 /** Hora libre para una clase particular y el monitor que la daría. */
+/** Grupo de entreno fijo: mismos socios, mismas sesiones semanales, entre dos fechas. */
+export interface GroupSlot {
+  id: number;
+  classId: number;
+  className: string;
+  dayOfWeek: number;
+  startTime: string;
+  coach: string;
+  room: string;
+  capacity: number;
+}
+
+export interface GroupMember {
+  id: number;
+  name: string;
+  email: string;
+  /** «Ilimitado», «Bono 8»… o «Por clase» si no tiene plan mensual. */
+  plan: string;
+}
+
+export interface GroupGuest {
+  bookingId: number;
+  userId: number;
+  name: string;
+  startTime: string;
+  plan: string;
+}
+
+export interface GroupAnswers {
+  going: number;
+  notGoing: number;
+  pending: number;
+}
+
+export interface TrainingGroup {
+  id: number;
+  name: string;
+  startDate: string;
+  endDate: string;
+  active: boolean;
+  slots: GroupSlot[];
+  members: GroupMember[];
+  guests: GroupGuest[];
+  upcomingSessions: number;
+  nextSession: string | null;
+  nextAnswers: GroupAnswers;
+  upcomingAnswers: GroupAnswers;
+}
+
+/** Al crear, ampliar o añadir: plazas reservadas y sesiones que no se pudieron. */
+export interface GroupScheduleResult {
+  group: TrainingGroup;
+  created: number;
+  skipped: number;
+}
+
 export interface PrivateFreeTime {
   time: string;
   coach: string;
@@ -1043,6 +1103,41 @@ export class GymApi {
 
   createAdminBooking(request: CreateAdminBookingRequest): Observable<BookingResponse> {
     return this.http.post<BookingResponse>(`${this.bookingsUrl}/admin`, request);
+  }
+
+  // ----- Grupos de entreno -----
+
+  getGroups(): Observable<TrainingGroup[]> {
+    return this.http.get<TrainingGroup[]>(`${API_BASE_URL}/api/admin/groups`);
+  }
+
+  createGroup(request: { name: string; slotIds: number[]; memberIds: number[]; startDate: string; endDate: string }): Observable<GroupScheduleResult> {
+    return this.http.post<GroupScheduleResult>(`${API_BASE_URL}/api/admin/groups`, request);
+  }
+
+  extendGroup(id: number, endDate: string): Observable<GroupScheduleResult> {
+    return this.http.post<GroupScheduleResult>(`${API_BASE_URL}/api/admin/groups/${id}/extend`, { endDate });
+  }
+
+  addGroupMember(id: number, userId: number): Observable<GroupScheduleResult> {
+    return this.http.post<GroupScheduleResult>(`${API_BASE_URL}/api/admin/groups/${id}/members`, { userId });
+  }
+
+  addGroupGuest(id: number, userId: number, startTime: string): Observable<GroupScheduleResult> {
+    return this.http.post<GroupScheduleResult>(`${API_BASE_URL}/api/admin/groups/${id}/guests`, { userId, startTime });
+  }
+
+  removeGroupMember(id: number, userId: number): Observable<TrainingGroup> {
+    return this.http.delete<TrainingGroup>(`${API_BASE_URL}/api/admin/groups/${id}/members/${userId}`);
+  }
+
+  endGroup(id: number): Observable<TrainingGroup> {
+    return this.http.post<TrainingGroup>(`${API_BASE_URL}/api/admin/groups/${id}/end`, {});
+  }
+
+  /** El socio dice si va a una sesión de su grupo. */
+  answerAttendance(bookingId: number, going: boolean): Observable<BookingResponse> {
+    return this.http.patch<BookingResponse>(`${this.bookingsUrl}/${bookingId}/attendance`, { going });
   }
 
   /** Clase particular apuntada en recepción, a una hora libre de un monitor. */

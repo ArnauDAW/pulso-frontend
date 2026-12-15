@@ -46,6 +46,14 @@ const TYPES: Record<string, EventType> = {
   FEE_REGISTERED: { category: 'payment', actor: 'staff', icon: 'euro', tone: 'gold', group: 'cuotas cobradas' },
   FEE_REMOVED: { category: 'payment', actor: 'staff', icon: 'euro', tone: 'gray' },
   PLAN_CHANGED: { category: 'other', actor: 'staff', icon: 'user', tone: 'blue' },
+  GROUP_CREATED: { category: 'booking', actor: 'staff', icon: 'users', tone: 'gold' },
+  GROUP_EXTENDED: { category: 'booking', actor: 'staff', icon: 'users', tone: 'gold' },
+  GROUP_MEMBER_ADDED: { category: 'booking', actor: 'staff', icon: 'users', tone: 'blue' },
+  GROUP_GUEST_ADDED: { category: 'booking', actor: 'staff', icon: 'user', tone: 'blue' },
+  GROUP_MEMBER_REMOVED: { category: 'cancel', actor: 'staff', icon: 'users', tone: 'gray' },
+  GROUP_ENDED: { category: 'cancel', actor: 'staff', icon: 'users', tone: 'gray' },
+  GROUP_ATTENDANCE_YES: { category: 'attendance', actor: 'client', icon: 'check', tone: 'green', text: 'confirma que va con su grupo', group: 'confirmaciones de grupo' },
+  GROUP_ATTENDANCE_NO: { category: 'cancel', actor: 'client', icon: 'close', tone: 'red', text: 'no irá a la sesión de su grupo' },
 };
 
 const UNKNOWN: EventType = { category: 'other', actor: 'system', icon: 'activity', tone: 'gray' };

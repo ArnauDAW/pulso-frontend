@@ -140,7 +140,11 @@ export class PanelSocio implements OnInit {
 
     const closed = ['CANCELLED', 'COMPLETED', 'NO_SHOW'];
     const time = (item: BookingResponse) => new Date(item.startTime).getTime();
-    const isUpcoming = (item: BookingResponse) => time(item) >= now && !closed.includes(item.status);
+    // Una sesión de grupo a la que dijo «No voy» sigue a la vista, por si cambia de idea
+    const declinedGroup = (item: BookingResponse) =>
+      !!item.groupId && item.attendanceConfirmed === false && item.status === 'CANCELLED' && !item.cancelledByGym;
+    const isUpcoming = (item: BookingResponse) =>
+      time(item) >= now && (!closed.includes(item.status) || declinedGroup(item));
 
     this.upcoming = this._bookings.filter(isUpcoming).sort((a, b) => time(a) - time(b));
     this.history = this._bookings.filter((item) => !isUpcoming(item)).sort((a, b) => time(b) - time(a));
@@ -443,7 +447,52 @@ export class PanelSocio implements OnInit {
 
   // PRÓXIMA RESERVA PARA EL RESUMEN
   get nextBooking(): BookingResponse | null {
-    return this.upcomingBookings[0] ?? null;
+    return this.upcomingBookings.find((b) => b.status === 'CONFIRMED') ?? null;
+  }
+
+  /** Sesiones de grupo en las que aún no ha dicho si va. */
+  get pendingGroupAnswers(): BookingResponse[] {
+    return this.upcomingBookings.filter((b) => b.groupId && b.status === 'CONFIRMED' && b.attendanceConfirmed == null);
+  }
+
+  answeringId: number | null = null;
+
+  /** «Voy» / «No voy» a una sesión del grupo. «No voy» libera la plaza (regla de las 2 horas). */
+  async answerGroup(booking: BookingResponse, going: boolean): Promise<void> {
+    if (this.answeringId !== null) return;
+    if (!going && booking.status === 'CONFIRMED' && this.isLateCancel(booking)) {
+      const ok = await this.dialogs.confirm({
+        title: this.i18n.t('¿No vas a {className}?', { className: booking.className }),
+        message: this.i18n.t('Faltan menos de {hours} horas: la plaza se libera pero la clase contará en tu plan.', { hours: LATE_CANCEL_HOURS }),
+        confirmLabel: this.i18n.t('No voy'),
+        cancelLabel: this.i18n.t('Volver'),
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    this.answeringId = booking.id;
+    this.errorMessage = '';
+    this.successMessage = '';
+    this.cdr.markForCheck();
+    this.gymApi.answerAttendance(booking.id, going).subscribe({
+      next: (updated) => {
+        this.zone.run(() => {
+          this.bookings = this.bookings.map((b) => (b.id === updated.id ? { ...b, ...updated } : b));
+          this.answeringId = null;
+          this.successMessage = going
+            ? this.i18n.t('Apuntado: el grupo cuenta contigo.')
+            : this.i18n.t('Hecho: tu plaza queda libre para esa sesión.');
+          this.cdr.detectChanges();
+        });
+      },
+      error: (error: HttpErrorResponse) => {
+        this.zone.run(() => {
+          this.answeringId = null;
+          this.errorMessage = error.error?.message ?? this.i18n.t('No se ha podido guardar tu respuesta.');
+          this.cdr.detectChanges();
+        });
+      },
+    });
   }
 
   // PRÓXIMAS RESERVAS

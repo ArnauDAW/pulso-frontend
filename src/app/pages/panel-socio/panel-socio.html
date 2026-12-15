@@ -52,6 +52,17 @@
         <ng-container [ngTemplateOutlet]="refreshButton" />
       </div>
 
+      @if (!loading && pendingGroupAnswers.length) {
+        <div class="group-ask card">
+          <app-icon name="users" />
+          <div>
+            <strong>{{ pendingGroupAnswers.length === 1 ? ('Tienes 1 sesión de tu grupo por confirmar' | t) : ('Tienes {n} sesiones de tu grupo por confirmar' | t: { n: pendingGroupAnswers.length }) }}</strong>
+            <p>{{ 'Dinos si vas para que el monitor sepa con quién cuenta. Si no puedes, tu plaza queda libre.' | t }}</p>
+          </div>
+          <button type="button" class="btn btn-primary" (click)="navigateSection('reservas')">{{ 'Confirmar' | t }}</button>
+        </div>
+      }
+
       <div class="client-summary">
         @if (loading) {
           <div class="card empty-state">
@@ -79,12 +90,14 @@
             }
 
             <div class="next-visit-actions">
-              @if (canCancel(booking) && !booking.privateSession) {
+              @if (booking.groupId) {
+                <ng-container [ngTemplateOutlet]="groupButtons" [ngTemplateOutletContext]="{ $implicit: booking }" />
+              } @else if (canCancel(booking) && !booking.privateSession) {
                 <button type="button" class="btn btn-gold" (click)="reschedulingBooking = booking" [disabled]="cancellingId !== null">
                   {{ 'Cambiar de sesión' | t }}
                 </button>
               }
-              @if (canCancel(booking)) {
+              @if (canCancel(booking) && !booking.groupId) {
                 <button type="button" class="btn" (click)="cancelBooking(booking)" [disabled]="cancellingId !== null">
                   {{ (cancellingId === booking.id ? 'Cancelando...' : 'Cancelar reserva') | t }}
                 </button>
@@ -274,12 +287,14 @@
           <article class="card visit">
             <ng-container [ngTemplateOutlet]="visitInfo" [ngTemplateOutletContext]="{ $implicit: booking }" />
             <div class="visit-actions">
-              @if (canCancel(booking) && !booking.privateSession) {
+              @if (booking.groupId) {
+                <ng-container [ngTemplateOutlet]="groupButtons" [ngTemplateOutletContext]="{ $implicit: booking }" />
+              } @else if (canCancel(booking) && !booking.privateSession) {
                 <button type="button" class="btn btn-primary" (click)="reschedulingBooking = booking" [disabled]="cancellingId !== null">
                   {{ 'Cambiar de sesión' | t }}
                 </button>
               }
-              @if (canCancel(booking)) {
+              @if (canCancel(booking) && !booking.groupId) {
                 <button type="button" class="btn btn-danger" (click)="cancelBooking(booking)" [disabled]="cancellingId !== null">
                   {{ (cancellingId === booking.id ? 'Cancelando...' : 'Cancelar reserva') | t }}
                 </button>
@@ -543,6 +558,23 @@
   </button>
 </ng-template>
 
+<ng-template #groupButtons let-booking>
+  @if (booking.status === 'CANCELLED') {
+    <button type="button" class="btn btn-primary" (click)="answerGroup(booking, true)" [disabled]="answeringId !== null">
+      {{ (answeringId === booking.id ? 'Guardando...' : 'Al final voy') | t }}
+    </button>
+  } @else {
+    @if (!booking.attendanceConfirmed) {
+      <button type="button" class="btn btn-primary" (click)="answerGroup(booking, true)" [disabled]="answeringId !== null">
+        <app-icon name="check" />{{ (answeringId === booking.id ? 'Guardando...' : 'Voy') | t }}
+      </button>
+    }
+    <button type="button" class="btn btn-danger" (click)="answerGroup(booking, false)" [disabled]="answeringId !== null">
+      {{ 'No voy' | t }}
+    </button>
+  }
+</ng-template>
+
 <ng-template #visitInfo let-booking>
   <div class="visit-date">
     <span>{{ booking.startTime | ldate: 'MMM' }}</span>
@@ -561,6 +593,18 @@
         · {{ booking.coach }} · {{ booking.privateSession ? 'Clase particular' : booking.room }}
       }
     </p>
+    @if (booking.groupName) {
+      <p class="group-line">
+        <span class="chip group-chip"><app-icon name="users" />{{ booking.groupName }}</span>
+        @if (booking.status === 'CANCELLED') {
+          <span class="answer no">{{ 'Has dicho que no vas' | t }}</span>
+        } @else if (booking.attendanceConfirmed) {
+          <span class="answer yes">{{ 'Has confirmado que vas' | t }}</span>
+        } @else {
+          <span class="answer pending">{{ 'Sin confirmar' | t }}</span>
+        }
+      </p>
+    }
     @if (booking.notes) {
       <p class="visit-notes">{{ 'Notas:' | t }} {{ booking.notes }}</p>
     }

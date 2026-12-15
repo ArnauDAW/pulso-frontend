@@ -639,6 +639,14 @@
       }
     }
 
+    @if (activeSection === 'grupos') {
+      @defer (on immediate) {
+        <app-admin-grupos />
+      } @placeholder {
+        <ng-container [ngTemplateOutlet]="moduleLoading" />
+      }
+    }
+
     @if (activeSection === 'recomendador') {
       @defer (on immediate) {
         <app-admin-recomendador [clientId]="recommenderClientId" />

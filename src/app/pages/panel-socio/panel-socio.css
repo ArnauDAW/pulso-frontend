@@ -653,3 +653,72 @@
   height: 100%;
   background: var(--gold);
 }
+
+/* Grupos de entreno: aviso y respuesta del socio */
+.group-ask {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+  border-left: 4px solid var(--gold);
+}
+
+.group-ask > app-icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  color: var(--gold);
+}
+
+.group-ask div {
+  flex: 1;
+}
+
+.group-ask p {
+  margin: 2px 0 0;
+  color: var(--p-muted);
+  font-size: 0.88rem;
+}
+
+.group-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.group-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--p-gold-tint);
+  color: var(--gold-text);
+}
+
+.group-chip app-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.answer {
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.answer.yes {
+  color: #3f7f55;
+}
+
+.answer.no {
+  color: #b5453a;
+}
+
+.answer.pending {
+  color: #a36b12;
+}
+
+@media (max-width: 640px) {
+  .group-ask {
+    flex-wrap: wrap;
+  }
+}

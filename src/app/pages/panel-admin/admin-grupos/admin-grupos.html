@@ -1,0 +1,243 @@
+<section class="page-heading">
+  <div>
+    <h1>Grupos de entreno</h1>
+    <p>Los mismos socios en las mismas sesiones cada semana. Sus plazas se reservan solas y cada uno confirma si va.</p>
+  </div>
+  <div class="heading-actions">
+    <button type="button" class="btn btn-refresh" (click)="load()" [disabled]="loading()"><app-icon name="refresh" /><span>Actualizar</span></button>
+    <button type="button" class="btn btn-primary" (click)="newGroup()"><app-icon name="plus" />Nuevo grupo</button>
+  </div>
+</section>
+
+@if (error() && !mode()) {
+  <div class="notice notice-error" role="alert">{{ error() }}</div>
+}
+@if (message()) {
+  <div class="notice notice-success" role="status">{{ message() }}</div>
+}
+
+@if (loading()) {
+  <div class="card empty-state"><span class="spinner"></span>Cargando grupos…</div>
+} @else {
+  <div class="group-board">
+    @for (group of activeGroups(); track group.id) {
+      <ng-container [ngTemplateOutlet]="groupCard" [ngTemplateOutletContext]="{ $implicit: group }" />
+    } @empty {
+      <div class="card empty-state group-empty">
+        <app-icon name="users" />
+        <h2>Aún no hay grupos</h2>
+        <p>Crea uno con las sesiones fijas (por ejemplo, el WOD de las 7:00 de lunes, miércoles y viernes), los socios y cuánto dura.</p>
+        <button type="button" class="btn btn-primary" (click)="newGroup()"><app-icon name="plus" />Nuevo grupo</button>
+      </div>
+    }
+  </div>
+
+  @if (endedGroups().length) {
+    <button type="button" class="link-button ended-toggle" (click)="showEnded.set(!showEnded())">
+      {{ showEnded() ? 'Ocultar' : 'Ver' }} grupos terminados ({{ endedGroups().length }})
+    </button>
+    @if (showEnded()) {
+      <div class="group-board">
+        @for (group of endedGroups(); track group.id) {
+          <ng-container [ngTemplateOutlet]="groupCard" [ngTemplateOutletContext]="{ $implicit: group }" />
+        }
+      </div>
+    }
+  }
+}
+
+<ng-template #groupCard let-group>
+  <article class="card group-card" [class.ended]="!group.active">
+    <header>
+      <div>
+        <span class="group-kicker">{{ period(group) }}</span>
+        <h2>{{ group.name }}</h2>
+        <p>{{ schedule(group) }}</p>
+      </div>
+      <span class="chip" [attr.data-status]="group.active ? 'CONFIRMED' : 'CANCELLED'">{{ group.active ? 'Activo' : 'Terminado' }}</span>
+    </header>
+
+    <dl class="group-stats">
+      <div><dt>Fijos</dt><dd>{{ group.members.length }}</dd></div>
+      <div><dt>Sesiones por venir</dt><dd>{{ group.upcomingSessions }}</dd></div>
+      <div><dt>Invitados</dt><dd>{{ group.guests.length }}</dd></div>
+    </dl>
+
+    @if (group.nextSession) {
+      <div class="next">
+        <span>Próxima: <b>{{ sessionLabel(group.nextSession) }}</b></span>
+        <div class="answers" role="img"
+          [attr.aria-label]="group.nextAnswers.going + ' van, ' + group.nextAnswers.notGoing + ' no van, ' + group.nextAnswers.pending + ' sin responder'">
+          <i class="going" [style.width.%]="percent(group.nextAnswers, 'going')"></i>
+          <i class="not" [style.width.%]="percent(group.nextAnswers, 'notGoing')"></i>
+          <i class="pending" [style.width.%]="percent(group.nextAnswers, 'pending')"></i>
+        </div>
+        <small>
+          <span class="dot going"></span>{{ group.nextAnswers.going }} van
+          <span class="dot not"></span>{{ group.nextAnswers.notGoing }} no
+          <span class="dot pending"></span>{{ group.nextAnswers.pending }} sin responder
+        </small>
+      </div>
+    }
+
+    <button type="button" class="link-button" (click)="expanded.set(expanded() === group.id ? null : group.id)" [attr.aria-expanded]="expanded() === group.id">
+      {{ expanded() === group.id ? 'Ocultar socios' : 'Ver socios' }}
+    </button>
+
+    @if (expanded() === group.id) {
+      <ul class="rows member-rows">
+        @for (member of group.members; track member.id) {
+          <li>
+            <span class="row-main"><strong>{{ member.name }}</strong><small>{{ member.email }}</small></span>
+            <span class="chip plan" [class.per-class]="member.plan === 'Por clase'">{{ member.plan }}</span>
+            @if (group.active) {
+              <button type="button" class="btn btn-sm btn-ghost" (click)="removeMember(group, member)" [attr.aria-label]="'Sacar a ' + member.name">
+                <app-icon name="close" />
+              </button>
+            }
+          </li>
+        }
+      </ul>
+      @if (group.guests.length) {
+        <h3 class="guests-title">Invitados a una sesión</h3>
+        <ul class="rows member-rows">
+          @for (guest of group.guests; track guest.bookingId) {
+            <li>
+              <span class="row-main"><strong>{{ guest.name }}</strong><small>{{ sessionLabel(guest.startTime) }}</small></span>
+              <span class="chip plan" [class.per-class]="guest.plan === 'Por clase'">{{ guest.plan }}</span>
+            </li>
+          }
+        </ul>
+      }
+    }
+
+    @if (group.active) {
+      <footer>
+        <button type="button" class="btn btn-sm" (click)="openAdd(group, 'member')"><app-icon name="plus" />Socio fijo</button>
+        <button type="button" class="btn btn-sm" (click)="openAdd(group, 'guest')"><app-icon name="user" />Solo una sesión</button>
+        <button type="button" class="btn btn-sm" (click)="extend(group, 6, '1 semana')">+1 semana</button>
+        <button type="button" class="btn btn-sm" (click)="extend(group, 27, '1 mes')">+1 mes</button>
+        <button type="button" class="btn btn-sm btn-danger" (click)="end(group)">Terminar</button>
+      </footer>
+    }
+  </article>
+</ng-template>
+
+@if (mode()) {
+  <div class="form-backdrop" (click)="close()"></div>
+  <section class="card group-form" role="dialog" aria-modal="true" aria-labelledby="group-form-title">
+    <h2 id="group-form-title">
+      @switch (mode()) {
+        @case ('create') { Nuevo grupo de entreno }
+        @case ('member') { Añadir socio fijo a «{{ target()?.name }}» }
+        @case ('guest') { Apuntar a una sola sesión de «{{ target()?.name }}» }
+      }
+    </h2>
+    @if (error()) {
+      <div class="notice notice-error" role="alert">{{ error() }}</div>
+    }
+
+    @if (mode() === 'create') {
+      <form (ngSubmit)="save()">
+        <label class="field">
+          <span>Nombre</span>
+          <input name="name" [(ngModel)]="form.name" maxlength="80" placeholder="Ej. Madrugadores 7:00" required />
+        </label>
+
+        <div class="field">
+          <span class="field-heading">Sesiones del horario</span>
+          <div class="slot-days">
+            @for (day of slotsByDay(); track day.label) {
+              <div class="slot-day">
+                <b>{{ day.label }}</b>
+                @for (slot of day.slots; track slot.id) {
+                  <label class="check" [class.on]="selectedSlots().has(slot.id)">
+                    <input type="checkbox" [checked]="selectedSlots().has(slot.id)" (change)="toggleSlot(slot.id)" />
+                    <span>{{ slotLabel(slot) }}</span>
+                  </label>
+                }
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>Empieza</span>
+            <input type="date" name="startDate" [(ngModel)]="form.startDate" (ngModelChange)="onStartChange()" required />
+          </label>
+          <label class="field">
+            <span>Acaba</span>
+            <input type="date" name="endDate" [(ngModel)]="form.endDate" (ngModelChange)="form.durationDays = null" required />
+          </label>
+        </div>
+        <div class="segmented durations" role="group" aria-label="Duración">
+          @for (d of durations; track d.days) {
+            <button type="button" [class.active]="form.durationDays === d.days" (click)="setDuration(d.days)">{{ d.label }}</button>
+          }
+        </div>
+
+        <div class="field">
+          <span class="field-heading">
+            Socios fijos · {{ selectedMembers().size }}{{ maxMembers() !== null ? ' de ' + maxMembers() + ' plazas' : '' }}
+          </span>
+          <ng-container [ngTemplateOutlet]="clientPicker" [ngTemplateOutletContext]="{ multi: true }" />
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn" (click)="close()">Cancelar</button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">{{ saving() ? 'Reservando plazas…' : 'Crear grupo' }}</button>
+        </div>
+      </form>
+    } @else {
+      <form (ngSubmit)="saveAdd()">
+        <p class="hint">
+          {{ mode() === 'member'
+            ? 'Tendrá plaza en todas las sesiones que quedan del grupo, como los demás fijos.'
+            : 'Para quien paga la clase suelta o solo quiere venir ese día. Va ya confirmado.' }}
+        </p>
+        @if (mode() === 'guest') {
+          <label class="field">
+            <span>Sesión</span>
+            <select name="session" [(ngModel)]="pickedSession" required>
+              <option value="" disabled>Elige la sesión…</option>
+              @for (s of guestSessions(); track s.value) {
+                <option [value]="s.value">{{ s.label }}</option>
+              }
+            </select>
+          </label>
+        }
+        <div class="field">
+          <span class="field-heading">Socio</span>
+          <ng-container [ngTemplateOutlet]="clientPicker" [ngTemplateOutletContext]="{ multi: false }" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn" (click)="close()">Cancelar</button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Añadir' }}</button>
+        </div>
+      </form>
+    }
+  </section>
+}
+
+<ng-template #clientPicker let-multi="multi">
+  <div class="find">
+    <app-icon name="search" />
+    <input type="search" placeholder="Buscar socio por nombre o correo" aria-label="Buscar socio"
+      [value]="search()" (input)="search.set($any($event.target).value)" />
+  </div>
+  <ul class="client-pick">
+    @for (client of matchingClients(); track client.id) {
+      @let on = multi ? selectedMembers().has(client.id) : pickedClient === client.id;
+      <li>
+        <button type="button" [class.on]="on" [attr.aria-pressed]="on" (click)="multi ? toggleMember(client.id) : pickClient(client.id)">
+          <span class="tick">@if (on) {<app-icon name="check" />}</span>
+          <span class="row-main"><strong>{{ client.name }}</strong><small>{{ client.email }}</small></span>
+          <span class="chip plan" [class.per-class]="!client.planLabel || client.plan === 'PRUEBA'">{{ client.plan && client.plan !== 'PRUEBA' ? client.planLabel : 'Por clase' }}</span>
+        </button>
+      </li>
+    } @empty {
+      <li class="hint">Nadie coincide con la búsqueda.</li>
+    }
+  </ul>
+</ng-template>
