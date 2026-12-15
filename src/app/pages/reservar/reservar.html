@@ -179,6 +179,16 @@
             <div class="session-action">
               @if (isBooked(session)) {
                 <span class="badge">{{ 'Reservada' | t }}</span>
+              } @else if (waitingFor(session); as wait) {
+                <!-- Ya en la lista de espera: su puesto y la opción de salir -->
+                <span class="badge badge-wait">{{ 'En espera' | t }} · nº {{ wait.position }}</span>
+                <button type="button" class="link-like" [disabled]="isSaving(session)" (click)="leaveWaitlist(wait)">
+                  {{ 'Salir' | t }}
+                </button>
+              } @else if (canWait(session)) {
+                <button type="button" class="button button-wait" [disabled]="isSaving(session)" (click)="joinWaitlist(session)">
+                  {{ (isSaving(session) ? 'Apuntando…' : 'Lista de espera') | t }}
+                </button>
               } @else if (!isAdmin) {
                 <button
                   type="button"
@@ -190,6 +200,9 @@
                 </button>
               }
             </div>
+            @if (noticeFor(session); as notice) {
+              <p class="wait-msg" [class.bad]="!notice.ok" role="status">{{ notice.text }}</p>
+            }
           </li>
         } @empty {
           <li class="muted">

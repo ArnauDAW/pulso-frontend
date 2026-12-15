@@ -16,6 +16,7 @@ import {
   PrivateActivity,
   PrivateFreeTime,
   dateKey,
+  WaitlistEntry,
 } from '../../core/services/gym-api';
 import { Auth } from '../../core/services/auth';
 
@@ -66,6 +67,11 @@ export class Reservar implements OnInit {
 
   readonly sessions = signal<ClassSession[]>([]);
   readonly myBookings = signal<BookingResponse[]>([]);
+  /** Listas de espera en las que está el socio. */
+  readonly myWaitlist = signal<WaitlistEntry[]>([]);
+  /** Aviso tras apuntarse o salir de una lista de espera. */
+  readonly waitNotice = signal<{ ok: boolean; text: string; key: string } | null>(null);
+  readonly waitSaving = signal<string | null>(null);
   readonly loading = signal(true);
   readonly loadError = signal('');
   readonly selectedDay = signal(dateKey(new Date()));
@@ -218,12 +224,14 @@ export class Reservar implements OnInit {
     forkJoin({
       sessions: this.api.getSessions(dateKey(new Date()), dateKey(to)),
       mine: this.isAdmin || !this.loggedIn ? of([]) : this.api.getMyBookings().pipe(catchError(() => of([]))),
+      waits: this.isAdmin || !this.loggedIn ? of([]) : this.api.getMyWaitlist().pipe(catchError(() => of([]))),
       membership:
         this.isAdmin || !this.loggedIn ? of(null) : this.api.getMyMembership().pipe(catchError(() => of(null))),
     }).subscribe({
-      next: ({ sessions, mine, membership }) => {
+      next: ({ sessions, mine, waits, membership }) => {
         this.sessions.set(sessions);
         this.myBookings.set(mine);
+        this.myWaitlist.set(waits);
         this.membership.set(membership);
         this.loading.set(false);
         // Si hoy ya no quedan sesiones, se salta al primer día que tenga
@@ -243,6 +251,89 @@ export class Reservar implements OnInit {
 
   isBooked(session: ClassSession): boolean {
     return this.bookedKeys().has(`${session.classId}|${session.startTime.slice(0, 16)}`);
+  }
+
+  // ----- Lista de espera -----
+
+  private sessionKey(classId: number, startTime: string): string {
+    return `${classId}|${startTime.slice(0, 16)}`;
+  }
+
+  private readonly waitingKeys = computed(
+    () => new Map(this.myWaitlist().map((w) => [this.sessionKey(w.classId, w.startTime), w])),
+  );
+
+  /** La espera del socio en esa sesión, si está apuntado. */
+  waitingFor(session: ClassSession): WaitlistEntry | undefined {
+    return this.waitingKeys().get(this.sessionKey(session.classId, session.startTime));
+  }
+
+  /**
+   * Se puede pedir lista de espera en una sesión completa (no suspendida) que empieza
+   * dentro de más de 2 horas: con menos margen la plaza que se libere es para quien llegue antes.
+   */
+  canWait(session: ClassSession): boolean {
+    return (
+      !this.isAdmin &&
+      session.free === 0 &&
+      !session.suspended &&
+      new Date(session.startTime).getTime() - this.now() > LATE_CANCEL_HOURS * 3_600_000
+    );
+  }
+
+  joinWaitlist(session: ClassSession): void {
+    if (!this.loggedIn) {
+      this.ask(session);
+      return;
+    }
+    const key = this.sessionKey(session.classId, session.startTime);
+    this.waitSaving.set(key);
+    this.waitNotice.set(null);
+    this.api.joinWaitlist(session.classId, session.startTime).subscribe({
+      next: (entry) => {
+        this.waitSaving.set(null);
+        this.myWaitlist.update((list) => [...list, entry]);
+        this.waitNotice.set({
+          ok: true,
+          key,
+          text: `Estás en la lista de espera de ${entry.className} (puesto ${entry.position}). Si alguien cancela con más de ${LATE_CANCEL_HOURS} horas, la plaza pasa a ser tuya y la verás en Mis reservas.`,
+        });
+        this.cdr.markForCheck();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.waitSaving.set(null);
+        this.waitNotice.set({ ok: false, key, text: error.error?.message ?? 'No te hemos podido apuntar. Inténtalo de nuevo.' });
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  leaveWaitlist(entry: WaitlistEntry): void {
+    const key = this.sessionKey(entry.classId, entry.startTime);
+    this.waitSaving.set(key);
+    this.api.leaveWaitlist(entry.id).subscribe({
+      next: () => {
+        this.waitSaving.set(null);
+        this.myWaitlist.update((list) => list.filter((w) => w.id !== entry.id));
+        this.waitNotice.set({ ok: true, key, text: `Has salido de la lista de espera de ${entry.className}.` });
+        this.cdr.markForCheck();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.waitSaving.set(null);
+        this.waitNotice.set({ ok: false, key, text: error.error?.message ?? 'No se ha podido quitar la espera.' });
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  /** El aviso de la lista de espera se enseña en la fila de la sesión, junto al botón pulsado. */
+  noticeFor(session: ClassSession): { ok: boolean; text: string } | null {
+    const notice = this.waitNotice();
+    return notice && notice.key === this.sessionKey(session.classId, session.startTime) ? notice : null;
+  }
+
+  isSaving(session: ClassSession): boolean {
+    return this.waitSaving() === this.sessionKey(session.classId, session.startTime);
   }
 
   occupancy(session: ClassSession): number {

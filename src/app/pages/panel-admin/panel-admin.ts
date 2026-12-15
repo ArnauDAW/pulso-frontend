@@ -33,6 +33,7 @@ import {
   ClassFormat,
   FORMAT_HINTS,
   FORMAT_LABELS,
+  WaitlistEntry,
 } from '../../core/services/gym-api';
 import { Auth } from '../../core/services/auth';
 import { DecimalPipe } from '@angular/common';
@@ -652,10 +653,25 @@ export class PanelAdmin {
     return Math.max(30, (minutes / 60) * this.hourPx - 3);
   }
 
+  /** Quién espera plaza en la sesión abierta, por orden de llegada. */
+  sessionWaitlist: WaitlistEntry[] = [];
+
   openSession(session: CalSession): void {
     this.selectedSession = session;
     this.bookingActionError = '';
     this.bookingActionSuccess = '';
+    this.sessionWaitlist = [];
+    if (new Date(session.startTime).getTime() > Date.now()) {
+      const key = session.startTime.slice(0, 16);
+      this.gymApi.getAdminWaitlist().subscribe({
+        next: (entries) => {
+          if (this.selectedSession?.key !== session.key) return;
+          this.sessionWaitlist = entries.filter((e) => e.classId === session.classId && e.startTime.slice(0, 16) === key);
+          this.cdr.markForCheck();
+        },
+        error: () => (this.sessionWaitlist = []),
+      });
+    }
   }
 
   closeSession(): void {

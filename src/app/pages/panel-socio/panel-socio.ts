@@ -20,6 +20,7 @@ import {
   ClassCategory,
   MyMembership,
   LATE_CANCEL_HOURS,
+  WaitlistEntry,
 } from '../../core/services/gym-api';
 
 /** Resumen de actividad para la tarjeta «Tu actividad». */
@@ -272,6 +273,10 @@ export class PanelSocio implements OnInit {
   refreshing = false;
   cancellingId: number | null = null;
 
+  /** Sesiones completas en las que el socio espera plaza. */
+  waitlist: WaitlistEntry[] = [];
+  leavingWaitId: number | null = null;
+
   errorMessage = '';
   successMessage = '';
 
@@ -414,6 +419,15 @@ export class PanelSocio implements OnInit {
     this.refreshing = isRefresh;
     this.errorMessage = '';
 
+    // La lista de espera va aparte: si falla, las reservas se ven igual
+    this.gymApi.getMyWaitlist().subscribe({
+      next: (entries) => {
+        this.waitlist = entries ?? [];
+        this.cdr.detectChanges();
+      },
+      error: () => (this.waitlist = []),
+    });
+
     this.gymApi.getMyBookings().subscribe({
       next: (bookings) => {
         this.zone.run(() => {
@@ -436,6 +450,25 @@ export class PanelSocio implements OnInit {
           this.refreshing = false;
           this.cdr.detectChanges();
         });
+      },
+    });
+  }
+
+  /** Sale de la lista de espera de una sesión. */
+  leaveWaitlist(entry: WaitlistEntry): void {
+    if (this.leavingWaitId !== null) return;
+    this.leavingWaitId = entry.id;
+    this.gymApi.leaveWaitlist(entry.id).subscribe({
+      next: () => {
+        this.waitlist = this.waitlist.filter((w) => w.id !== entry.id);
+        this.leavingWaitId = null;
+        this.successMessage = 'Has salido de la lista de espera.';
+        this.cdr.detectChanges();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.leavingWaitId = null;
+        this.errorMessage = error.error?.message ?? 'No se ha podido quitar la espera.';
+        this.cdr.detectChanges();
       },
     });
   }

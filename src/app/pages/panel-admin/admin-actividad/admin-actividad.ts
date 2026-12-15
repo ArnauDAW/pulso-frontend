@@ -53,6 +53,9 @@ const TYPES: Record<string, EventType> = {
   GROUP_MEMBER_REMOVED: { category: 'cancel', actor: 'staff', icon: 'users', tone: 'gray' },
   GROUP_ENDED: { category: 'cancel', actor: 'staff', icon: 'users', tone: 'gray' },
   GROUP_ATTENDANCE_YES: { category: 'attendance', actor: 'client', icon: 'check', tone: 'green', text: 'confirma que va con su grupo', group: 'confirmaciones de grupo' },
+  WAITLIST_JOINED: { category: 'booking', actor: 'client', icon: 'clock', tone: 'amber', group: 'apuntados a listas de espera' },
+  WAITLIST_PROMOTED: { category: 'booking', actor: 'system', icon: 'check', tone: 'green', group: 'plazas dadas desde la lista de espera' },
+  WAITLIST_SKIPPED: { category: 'cancel', actor: 'system', icon: 'close', tone: 'gray' },
   GROUP_ATTENDANCE_NO: { category: 'cancel', actor: 'client', icon: 'close', tone: 'red', text: 'no irá a la sesión de su grupo' },
 };
 

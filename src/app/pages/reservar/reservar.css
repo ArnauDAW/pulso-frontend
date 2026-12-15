@@ -152,7 +152,8 @@
   box-shadow: 0 0 0 3px rgba(255, 90, 54, 0.15);
 }
 
-.session.full {
+/* Completa: se apaga la información, no el botón de la lista de espera */
+.session.full > :not(.session-action, .wait-msg) {
   opacity: 0.65;
 }
 
@@ -241,7 +242,28 @@
 }
 
 .session-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 10px;
   text-align: right;
+}
+
+.button-wait {
+  border: 1px solid var(--gold);
+  background: var(--paper);
+  color: var(--gold-text);
+}
+
+.button-wait:hover:not(:disabled) {
+  background: var(--gold);
+  color: #fff;
+}
+
+.badge.badge-wait {
+  background: rgba(255, 90, 54, 0.12);
+  color: var(--gold-text);
 }
 
 .badge {
@@ -540,4 +562,21 @@
   .mode-switch {
     grid-template-columns: 1fr;
   }
+}
+
+/* Aviso de la lista de espera, a lo ancho de la fila */
+.wait-msg {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(79, 122, 82, 0.12);
+  color: var(--success);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.wait-msg.bad {
+  background: rgba(255, 90, 54, 0.1);
+  color: var(--gold-text);
 }

@@ -2552,3 +2552,9 @@ button.today-tile:hover {
   width: 100%;
   min-width: 0;
 }
+
+/* Lista de espera en la ficha de la sesión */
+.sheet-wait {
+  flex-wrap: wrap;
+  background: rgba(255, 90, 54, 0.1);
+}

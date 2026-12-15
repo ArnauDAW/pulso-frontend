@@ -776,3 +776,53 @@
       var(--ink);
   }
 }
+
+/* Lista de espera en «Mis reservas» */
+.client .waitlist {
+  margin-bottom: 16px;
+}
+
+.waitlist-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--p-line-soft);
+}
+
+.waitlist-row div {
+  display: grid;
+}
+
+.waitlist-row small {
+  color: var(--p-muted);
+}
+
+.waitlist-pos {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 90, 54, 0.12);
+  color: var(--gold-text);
+  font-weight: 800;
+}
+
+.waitlist-hint {
+  color: var(--p-muted);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 560px) {
+  .waitlist-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .waitlist-hint,
+  .waitlist-row .btn {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

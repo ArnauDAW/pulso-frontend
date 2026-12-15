@@ -290,6 +290,31 @@
           <p>{{ 'Cargando tus reservas...' | t }}</p>
         </div>
       } @else {
+        <!-- LISTA DE ESPERA: sesiones completas en las que espera plaza -->
+        @if (waitlist.length) {
+          <section class="card waitlist">
+            <div class="card-heading">
+              <div>
+                <h2>{{ 'En lista de espera' | t }}</h2>
+                <p>{{ 'Si alguien cancela con más de 2 horas, la plaza pasa al primero de la lista y aparece arriba, en tus reservas.' | t }}</p>
+              </div>
+            </div>
+            @for (entry of waitlist; track entry.id) {
+              <div class="waitlist-row">
+                <span class="waitlist-pos" [attr.aria-label]="'Puesto' | t">{{ entry.position }}</span>
+                <div>
+                  <strong>{{ entry.className }}</strong>
+                  <small class="first-upper">{{ entry.startTime | ldate: "EEEE, d 'de' MMMM · HH:mm" }}</small>
+                </div>
+                <span class="waitlist-hint">{{ entry.position === 1 ? ('Eres el siguiente' | t) : ('Hay {n} antes que tú' | t: { n: entry.position - 1 }) }}</span>
+                <button type="button" class="btn btn-ghost btn-sm" (click)="leaveWaitlist(entry)" [disabled]="leavingWaitId !== null">
+                  {{ (leavingWaitId === entry.id ? 'Saliendo…' : 'Salir de la lista') | t }}
+                </button>
+              </div>
+            }
+          </section>
+        }
+
         @for (booking of upcomingBookings; track booking.id) {
           <article class="card visit">
             <ng-container [ngTemplateOutlet]="visitInfo" [ngTemplateOutletContext]="{ $implicit: booking }" />
@@ -327,6 +352,7 @@
             </div>
           </div>
         }
+
       }
     }
 

@@ -303,6 +303,17 @@ export interface CreateAdminBookingRequest {
   notes?: string;
 }
 
+/** Un socio esperando plaza en una sesión completa; position 1 = el siguiente en entrar. */
+export interface WaitlistEntry {
+  id: number;
+  classId: number;
+  className: string;
+  startTime: string;
+  position: number;
+  clientId: number;
+  clientName: string;
+}
+
 export interface BookingResponse {
   id: number;
   clientId: number;
@@ -1138,6 +1149,25 @@ export class GymApi {
   /** El socio dice si va a una sesión de su grupo. */
   answerAttendance(bookingId: number, going: boolean): Observable<BookingResponse> {
     return this.http.patch<BookingResponse>(`${this.bookingsUrl}/${bookingId}/attendance`, { going });
+  }
+
+  // LISTA DE ESPERA
+
+  joinWaitlist(classId: number, startTime: string): Observable<WaitlistEntry> {
+    return this.http.post<WaitlistEntry>(`${API_BASE_URL}/api/waitlist`, { classId, startTime });
+  }
+
+  leaveWaitlist(id: number): Observable<WaitlistEntry> {
+    return this.http.delete<WaitlistEntry>(`${API_BASE_URL}/api/waitlist/${id}`);
+  }
+
+  getMyWaitlist(): Observable<WaitlistEntry[]> {
+    return this.http.get<WaitlistEntry[]>(`${API_BASE_URL}/api/waitlist/my`);
+  }
+
+  /** Todas las colas de sesiones futuras (administrador). */
+  getAdminWaitlist(): Observable<WaitlistEntry[]> {
+    return this.http.get<WaitlistEntry[]>(`${API_BASE_URL}/api/admin/waitlist`);
   }
 
   /** Clase particular apuntada en recepción, a una hora libre de un monitor. */

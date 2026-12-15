@@ -862,6 +862,14 @@
           <b>{{ groupAnswer(session, true) }}</b> confirman, <b>{{ groupAnswer(session, null) }}</b> sin responder
         </p>
       }
+      @if (sessionWaitlist.length) {
+        <p class="sheet-group sheet-wait">
+          <app-icon name="clock" />En lista de espera:
+          @for (w of sessionWaitlist; track w.id; let last = $last) {
+            <b>{{ w.position }}. {{ w.clientName }}</b>{{ last ? '' : ',' }}
+          }
+        </p>
+      }
 
       <ul class="rows sheet-list">
         @for (booking of session.members; track booking.id) {
