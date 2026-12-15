@@ -482,11 +482,12 @@
               <div class="month-week">
                 @for (day of week; track day.key) {
                   <button type="button" class="month-day" [class.out]="!day.inMonth" [class.today]="isToday(day.date)"
-                    [class.busy]="day.bookings > 0" (click)="selectCalendarDate(day.date)"
+                    [class.busy]="day.bookings > 0" [attr.data-count]="day.bookings || null" (click)="selectCalendarDate(day.date)"
                     [attr.aria-label]="day.date.getDate() + ': ' + day.bookings + ' reservas'">
                     <strong class="num">{{ day.date.getDate() }}</strong>
                     @if (day.bookings) {
-                      <span class="md-count"><b class="num">{{ day.bookings }}</b> reservas · {{ day.sessions }} ses.</span>
+                      <span class="md-count"><b class="num">{{ day.bookings }}</b> {{ day.bookings === 1 ? 'reserva' : 'reservas' }}</span>
+                      <span class="md-sessions">{{ day.sessions }} {{ day.sessions === 1 ? 'sesión' : 'sesiones' }}</span>
                     }
                     @for (group of day.groups.slice(0, 2); track group) {
                       <span class="md-group"><app-icon name="users" />{{ group }}</span>

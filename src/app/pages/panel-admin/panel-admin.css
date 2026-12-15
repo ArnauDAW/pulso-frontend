@@ -2389,6 +2389,17 @@ button.today-tile:hover {
   font-size: 0.72rem;
 }
 
+.md-sessions {
+  color: var(--p-muted);
+  font-size: 0.7rem;
+}
+
+@media (max-width: 900px) {
+  .md-sessions {
+    display: none;
+  }
+}
+
 .md-count b {
   color: var(--p-text);
 }
@@ -2506,6 +2517,14 @@ button.today-tile:hover {
   .md-group,
   .md-more {
     display: none;
+  }
+
+  /* En el móvil, solo el número de reservas del día */
+  .month-day.busy::after {
+    content: attr(data-count);
+    color: var(--p-muted);
+    font-size: 0.7rem;
+    font-weight: 700;
   }
 }
 
