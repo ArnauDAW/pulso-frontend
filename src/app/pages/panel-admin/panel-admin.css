@@ -1566,12 +1566,18 @@
   font-size: clamp(24px, 2.6vw, 32px);
 }
 
-/* Hoy de un vistazo */
+/* Hoy de un vistazo: una sola banda oscura con el brillo coral, cifras separadas por líneas */
 .today-strip {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
   margin-bottom: var(--p-gap);
+  padding: 6px;
+  overflow: hidden;
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(255, 90, 54, 0.4) 0%, rgba(255, 90, 54, 0) 40%),
+    linear-gradient(135deg, #23262e 0%, #16181d 100%);
+  color: #fff;
 }
 
 .today-tile {
@@ -1579,14 +1585,17 @@
   align-items: center;
   gap: 12px;
   min-width: 0;
-  padding: 14px 16px;
-  border: 1px solid var(--p-line-soft);
-  border-radius: 16px;
-  background: var(--p-surface);
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
   color: inherit;
   font: inherit;
   text-align: left;
-  box-shadow: 0 1px 2px rgba(17, 18, 22, 0.04);
+}
+
+.today-tile + .today-tile {
+  box-shadow: -1px 0 0 rgba(255, 255, 255, 0.1);
 }
 
 button.today-tile {
@@ -1594,7 +1603,7 @@ button.today-tile {
 }
 
 button.today-tile:hover {
-  border-color: var(--gold-soft);
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .today-tile.wide {
@@ -1607,7 +1616,7 @@ button.today-tile:hover {
 }
 
 .today-tile small {
-  color: var(--p-muted);
+  color: rgba(255, 255, 255, 0.6);
   font-size: 12px;
   font-weight: 600;
 }
@@ -1622,18 +1631,21 @@ button.today-tile:hover {
 }
 
 .today-tile .side-ico {
-  background: var(--p-gold-tint);
-  color: var(--gold-text);
+  background: rgba(255, 90, 54, 0.18);
+  color: var(--gold);
 }
 
 .today-tile.alert {
-  border-color: #f0d9a8;
-  background: #fffaf0;
+  background: rgba(255, 183, 77, 0.12);
+}
+
+.today-tile.alert strong {
+  color: #ffc46b;
 }
 
 .today-tile.alert .side-ico {
-  background: var(--p-amber-tint);
-  color: var(--p-amber);
+  background: rgba(255, 183, 77, 0.2);
+  color: #ffc46b;
 }
 
 .admin .show-more {
@@ -1658,6 +1670,7 @@ button.today-tile:hover {
 
   .today-tile.close-tile {
     grid-column: 1 / -1;
+    box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.1);
   }
 }
 
