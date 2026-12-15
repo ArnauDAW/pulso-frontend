@@ -1,6 +1,6 @@
 .legal-page {
   min-height: 100vh;
-  padding: 150px 40px 110px;
+  padding: calc(var(--header-height) + 40px) 40px 110px;
 }
 
 .page-header,
@@ -11,9 +11,12 @@
   margin-right: auto;
 }
 
+.page-header {
+  margin-bottom: 24px;
+}
+
 .updated {
-  margin: 14px 0 30px;
-  color: var(--muted);
+  margin: 12px 0 0;
   font-size: 14px;
 }
 
