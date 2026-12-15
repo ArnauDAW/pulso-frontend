@@ -185,7 +185,7 @@
     }
 
     <div class="class-grid">
-      @for (item of visibleClasses(); track item.id) {
+      @for (item of shownClasses(); track item.id) {
         <article class="class-card" appReveal>
           <header>
             <span class="pill">{{ item.categoryLabel }}</span>
@@ -219,6 +219,12 @@
         </article>
       }
     </div>
+
+    @if (shownClasses().length < visibleClasses().length) {
+      <button type="button" class="show-all" (click)="showAllClasses.set(true)">
+        {{ 'Ver las {n} clases' | t: { n: visibleClasses().length } }}
+      </button>
+    }
   </div>
 </section>
 }
@@ -232,20 +238,24 @@
       <h2 class="section-title" id="timetable-title">{{ 'Horario de clases' | t }}</h2>
     </header>
 
-    <div class="week">
-      @for (day of timetable(); track day.name) {
-        <div class="week-day">
-          <h3>{{ day.name | t }}</h3>
-          @for (slot of day.slots; track slot.id) {
-            <div class="week-slot">
-              <time>{{ slot.startTime.substring(0, 5) }}</time>
-              <strong>{{ slot.className }}</strong>
-              <span>{{ slot.coach }} · {{ slot.room }}</span>
-            </div>
-          } @empty {
-            <p class="muted">{{ 'Sin clases' | t }}</p>
-          }
+    <!-- Un día cada vez: pestañas con el número de sesiones y las de ese día en rejilla -->
+    <div class="filters day-tabs" role="tablist" [attr.aria-label]="'Día de la semana' | t">
+      @for (d of timetable(); track d.name; let i = $index) {
+        <button type="button" role="tab" [class.active]="day() === i" [attr.aria-selected]="day() === i" (click)="day.set(i)">
+          {{ d.name | t }} <small>{{ d.slots.length }}</small>
+        </button>
+      }
+    </div>
+
+    <div class="day-slots">
+      @for (slot of timetable()[day()].slots; track slot.id) {
+        <div class="week-slot">
+          <time>{{ slot.startTime.substring(0, 5) }}</time>
+          <strong>{{ slot.className }}</strong>
+          <span>{{ slot.coach }} · {{ slot.room }}</span>
         </div>
+      } @empty {
+        <p class="muted">{{ 'Ese día no hay clases.' | t }}</p>
       }
     </div>
   </div>

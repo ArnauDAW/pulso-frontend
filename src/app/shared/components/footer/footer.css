@@ -264,9 +264,20 @@
     padding: 44px 20px 24px;
   }
 
+  /* Marca a lo ancho y el resto en dos columnas */
   .footer-columns {
-    grid-template-columns: 1fr;
-    gap: 32px;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px 20px;
+  }
+
+  .footer-about {
+    grid-column: 1 / -1;
+  }
+
+  /* El horario necesita el ancho entero: va al final */
+  .footer-hours-col {
+    grid-column: 1 / -1;
+    order: 1;
   }
 
   .back-to-top {

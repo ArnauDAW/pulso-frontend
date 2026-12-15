@@ -42,7 +42,6 @@ export class Home implements OnInit {
   readonly business = inject(Business);
   readonly typeLabels = BUSINESS_TYPE_LABELS;
   readonly levelLabels = LEVEL_LABELS;
-  readonly weekdays = WEEKDAYS;
 
   readonly classes = signal<GymClass[]>([]);
   readonly slots = signal<ClassSlot[]>([]);
@@ -77,6 +76,17 @@ export class Home implements OnInit {
     const category = this.category();
     return this.classes().filter((item) => category === 'ALL' || item.categoryLabel === category);
   });
+
+  /** En «Todas» se enseñan solo las primeras clases; el resto, al pulsar «Ver todas». */
+  readonly classPreview = 8;
+  readonly showAllClasses = signal(false);
+  readonly shownClasses = computed(() => {
+    const visible = this.visibleClasses();
+    return this.showAllClasses() || this.category() !== 'ALL' ? visible : visible.slice(0, this.classPreview);
+  });
+
+  /** Día elegido en el horario (0 = lunes); empieza en hoy. */
+  readonly day = signal((new Date().getDay() + 6) % 7);
 
   /** Horario semanal agrupado por día (1 = lunes). */
   readonly timetable = computed(() =>

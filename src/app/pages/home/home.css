@@ -2,7 +2,7 @@
 .hero {
   position: relative;
   overflow: hidden;
-  padding: calc(var(--header-height) + 56px) 24px 72px;
+  padding: calc(var(--header-height) + 32px) 24px 40px;
   background:
     radial-gradient(circle at 85% 15%, rgba(255, 90, 54, 0.45) 0%, rgba(255, 90, 54, 0) 42%),
     radial-gradient(circle at 10% 90%, rgba(255, 90, 54, 0.18) 0%, rgba(255, 90, 54, 0) 40%),
@@ -13,7 +13,7 @@
 .hero-inner {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: 56px;
+  gap: 48px;
   align-items: center;
   max-width: 1240px;
   margin: 0 auto;
@@ -28,11 +28,11 @@
 }
 
 .hero-title {
-  margin: 18px 0 22px;
+  margin: 12px 0 16px;
 }
 
 .hero-logo {
-  --logo-h: clamp(110px, 14vw, 180px);
+  --logo-h: clamp(84px, 10vw, 128px);
   /* Nombre en texto (centros sin logo propio): que quepa al lado de la tarjeta */
   --brand-text-size: clamp(38px, 6vw, 76px);
   --brand-text-wrap: normal;
@@ -41,9 +41,9 @@
 
 .hero-lead {
   max-width: 560px;
-  margin: 0 0 30px;
+  margin: 0 0 22px;
   color: rgba(255, 255, 255, 0.78);
-  font-size: 17px;
+  font-size: 16px;
   line-height: 1.6;
 }
 
@@ -51,7 +51,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 26px;
+  margin-bottom: 18px;
 }
 
 .hero-status {
@@ -173,7 +173,7 @@
 .timetable,
 .pricing,
 .contact {
-  padding: 88px 24px;
+  padding: 60px 24px;
 }
 
 .how {
@@ -264,14 +264,14 @@
 .class-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-  gap: 18px;
+  gap: 14px;
 }
 
 .class-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 22px;
+  gap: 8px;
+  padding: 16px 18px;
   border: 1px solid var(--sand);
   border-radius: var(--radius-lg);
   background: var(--paper);
@@ -296,31 +296,40 @@
 }
 
 .class-card h3 {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
   font-family: var(--font-display);
-  font-size: 21px;
+  font-size: 18px;
 }
 
+/* Descripción en dos líneas como mucho */
 .class-card p {
   flex: 1;
+  display: -webkit-box;
   margin: 0;
+  overflow: hidden;
   color: var(--muted);
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 13px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
+/* Intensidad, nivel y sesiones en una sola fila */
 .class-card dl {
   display: grid;
-  gap: 6px;
-  margin: 8px 0 0;
-  padding-top: 12px;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding-top: 10px;
   border-top: 1px solid var(--sand);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .class-card dl div {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  gap: 2px;
 }
 
 .class-card dt {
@@ -349,27 +358,40 @@
   background: var(--gold);
 }
 
-/* HORARIO */
-.week {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(150px, 1fr));
-  gap: 12px;
-  overflow-x: auto;
-  padding-bottom: 8px;
+.show-all {
+  display: block;
+  margin: 18px auto 0;
+  padding: 10px 22px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
 }
 
-.week-day h3 {
-  margin: 0 0 10px;
-  font-size: 14px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+.show-all:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* HORARIO: un día cada vez */
+.day-tabs small {
+  margin-left: 4px;
+  opacity: 0.6;
+  font-size: 12px;
+}
+
+.day-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
 }
 
 .week-slot {
   display: grid;
   gap: 2px;
-  margin-bottom: 8px;
   padding: 10px 12px;
   border-left: 3px solid var(--gold);
   border-radius: 8px;
@@ -764,18 +786,23 @@
 
 .section-header {
   position: relative;
-  padding-left: 104px;
+  margin-bottom: 20px;
+  padding-left: 78px;
   counter-increment: seccion;
+}
+
+.section-header .section-title {
+  font-size: clamp(26px, 3vw, 36px);
 }
 
 .section-header::before {
   content: counter(seccion, decimal-leading-zero);
   position: absolute;
-  top: -6px;
+  top: -4px;
   left: 0;
   color: transparent;
   font-family: var(--font-display);
-  font-size: 76px;
+  font-size: 58px;
   font-weight: 900;
   line-height: 1;
   letter-spacing: -0.04em;
@@ -800,12 +827,12 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   max-width: 1240px;
-  margin: 56px auto 0;
+  margin: 36px auto 0;
   border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .hero-stats div {
-  padding: 20px 20px 0 0;
+  padding: 16px 20px 0 0;
 }
 
 .hero-stats div + div {
@@ -823,7 +850,7 @@
   margin: 0 0 4px;
   color: #fff;
   font-family: var(--font-display);
-  font-size: clamp(28px, 3vw, 40px);
+  font-size: clamp(24px, 2.4vw, 32px);
   font-weight: 800;
   line-height: 1.1;
 }
@@ -842,5 +869,82 @@
   .hero-stats div + div:nth-child(3) {
     padding-left: 0;
     border-left: 0;
+  }
+}
+
+/* MÓVIL: la portada más corta. Las clases se deslizan en horizontal, los días del horario
+   van en una fila deslizable y las sesiones y tarifas en dos columnas. */
+@media (max-width: 600px) {
+  .how,
+  .classes,
+  .timetable,
+  .pricing,
+  .contact {
+    padding: 44px 16px;
+  }
+
+  .contact-tile {
+    padding: 18px;
+  }
+
+  .how-steps {
+    display: flex;
+    gap: 12px;
+    margin-right: -16px;
+    padding: 2px 16px 8px 0;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+  }
+
+  .how-steps li {
+    flex: 0 0 82%;
+    padding: 18px;
+    scroll-snap-align: start;
+  }
+
+  .filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-right: -16px;
+    padding-right: 16px;
+    scrollbar-width: none;
+  }
+
+  .filters button {
+    flex: none;
+  }
+
+  .class-grid {
+    display: flex;
+    gap: 12px;
+    margin-right: -16px;
+    padding: 2px 16px 8px 0;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+  }
+
+  .class-card {
+    flex: 0 0 78%;
+    scroll-snap-align: start;
+  }
+
+  .day-slots {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .week-slot {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+
+  .plans {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 18px;
+  }
+
+  .plan {
+    padding: 18px 14px;
   }
 }
