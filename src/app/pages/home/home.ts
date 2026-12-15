@@ -1,6 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Icon } from '../../shared/panel/icon';
 import { TranslatePipe } from '../../core/i18n/i18n';
 import {
   CATEGORY_LABELS,
@@ -12,6 +13,7 @@ import {
   GymApi,
   MembershipPlan,
   dateKey,
+  LATE_CANCEL_HOURS,
 } from '../../core/services/gym-api';
 import { PublicHours } from '../../core/services/public-hours';
 import { Auth } from '../../core/services/auth';
@@ -27,7 +29,7 @@ const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado
  */
 @Component({
   selector: 'app-home',
-  imports: [TranslatePipe, RouterLink, RevealDirective, DecimalPipe, Brand],
+  imports: [Icon, TranslatePipe, RouterLink, RevealDirective, DecimalPipe, Brand],
   templateUrl: './home.html',
   styleUrl: './home.css',
 })
@@ -48,6 +50,11 @@ export class Home implements OnInit {
   readonly upcoming = signal<ClassSession[]>([]);
   /** Tarifas: prueba gratuita, bonos e ilimitado. */
   readonly plans = signal<MembershipPlan[]>([]);
+
+  /** Monitores distintos que dan alguna sesión del horario. */
+  readonly lateCancelHours = LATE_CANCEL_HOURS;
+
+  readonly coachCount = computed(() => new Set(this.slots().map((slot) => slot.coach).filter(Boolean)).size);
   /** La primera recomendación del socio para la tarjeta de la portada (null: ejemplo). */
   /** Sugerencia principal del recomendador de rutinas para el socio con sesión. */
   readonly topPick = signal<{ label: string; title: string; meta: string; reasons: string[]; score: number | null } | null>(null);

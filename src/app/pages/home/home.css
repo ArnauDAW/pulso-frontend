@@ -388,43 +388,125 @@
 }
 
 /* CONTACTO */
-.contact-grid {
+.contact-tiles {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  gap: 48px;
+  grid-template-columns: 1fr 1fr 1.3fr;
+  gap: 16px;
 }
 
-.contact-note {
+.contact-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 26px;
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  box-shadow: var(--shadow-soft);
+}
+
+.contact-tile h3 {
+  margin: 10px 0 4px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: var(--muted);
-  font-size: 14px;
 }
 
-.contact address {
+.contact-tile address,
+.contact-tile a {
+  color: var(--ink);
+  font-size: 17px;
   font-style: normal;
   font-weight: 700;
+  text-decoration: none;
+}
+
+.contact-tile a:hover {
+  color: var(--gold-text);
+}
+
+.contact-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 90, 54, 0.12);
+  color: var(--gold-text);
+}
+
+.contact-icon app-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.contact-tile-dark {
+  background: var(--ink);
+  color: #fff;
+}
+
+.contact-tile-dark h3 {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.contact-tile-dark .contact-icon {
+  background: rgba(255, 90, 54, 0.2);
+  color: var(--gold);
 }
 
 .contact-hours {
   display: grid;
   gap: 8px;
-  margin: 0;
+  margin: 0 0 12px;
 }
 
 .contact-hours div {
   display: flex;
   justify-content: space-between;
+  gap: 12px;
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--sand);
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.16);
+}
+
+.contact-hours dt {
+  color: rgba(255, 255, 255, 0.7);
 }
 
 .contact-hours dd {
   margin: 0;
   font-weight: 700;
+  text-align: right;
+}
+
+.contact-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.contact-status.is-open .status-dot {
+  background: #4cd37b;
+  box-shadow: 0 0 0 4px rgba(76, 211, 123, 0.2);
+}
+
+.contact-note {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .contact-tiles {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 900px) {
   .hero-inner,
-  .contact-grid,
   .how-steps {
     grid-template-columns: 1fr;
   }
@@ -673,4 +755,92 @@
 .pill-format {
   background: var(--ink, #111);
   color: var(--paper, #fff);
+}
+
+/* Secciones numeradas (01, 02…): número grande en hueco a la izquierda del título */
+:host {
+  counter-reset: seccion;
+}
+
+.section-header {
+  position: relative;
+  padding-left: 104px;
+  counter-increment: seccion;
+}
+
+.section-header::before {
+  content: counter(seccion, decimal-leading-zero);
+  position: absolute;
+  top: -6px;
+  left: 0;
+  color: transparent;
+  font-family: var(--font-display);
+  font-size: 76px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  -webkit-text-stroke: 1.5px var(--gold);
+  opacity: 0.55;
+}
+
+@media (max-width: 700px) {
+  .section-header {
+    padding-left: 0;
+    padding-top: 46px;
+  }
+
+  .section-header::before {
+    top: 0;
+    font-size: 48px;
+  }
+}
+
+/* Cifras del centro al pie de la portada */
+.hero-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: 1240px;
+  margin: 56px auto 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.hero-stats div {
+  padding: 20px 20px 0 0;
+}
+
+.hero-stats div + div {
+  padding-left: 20px;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.hero-stats dt {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.hero-stats dd {
+  margin: 0 0 4px;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3vw, 40px);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.hero-stats dd small {
+  color: var(--gold);
+  font-size: 0.55em;
+}
+
+@media (max-width: 760px) {
+  .hero-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 40px;
+  }
+
+  .hero-stats div:nth-child(3) {
+    padding-left: 0;
+    border-left: 0;
+  }
 }

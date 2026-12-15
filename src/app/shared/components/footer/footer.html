@@ -1,86 +1,108 @@
 @if (!hidden) {
   <footer class="footer">
+    @let b = business.settings();
+
+    <!-- LLAMADA A EMPEZAR: franja de color con la línea de pulso de la marca -->
+    @if (b.moduleClasses) {
+      <section class="footer-cta" aria-labelledby="footer-cta-title">
+        <svg class="footer-pulse" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 30 H520 L545 30 L560 6 L580 54 L598 18 L612 30 H1200"></path>
+        </svg>
+        <div class="footer-cta-inner">
+          <div>
+            <p class="footer-cta-kicker">{{ '¿Empiezas esta semana?' | t }}</p>
+            <h2 id="footer-cta-title">{{ 'Tus dos primeras clases son gratis' | t }}</h2>
+          </div>
+          <div class="footer-cta-actions">
+            <a routerLink="/reservar" class="footer-cta-main">{{ 'Reservar' | t }} {{ business.lower(b.classTerm) }}</a>
+            @if (!auth.isAuthenticated()) {
+              <a routerLink="/registro" class="footer-cta-alt">{{ 'Crear cuenta' | t }}</a>
+            }
+          </div>
+        </div>
+      </section>
+    }
+
     <div class="footer-inner">
       <div class="footer-columns">
-        <!-- DATOS DEL GIMNASIO -->
-        <section class="footer-column">
-          @let b = business.settings();
+        <!-- MARCA -->
+        <section class="footer-column footer-about">
           <h2 class="footer-brand"><app-brand /></h2>
-          <address class="footer-list">
-            @if (business.fullAddress()) {
-              <span>{{ business.fullAddress() }}</span>
-            }
-            @if (b.phone) {
-              <a [href]="'tel:' + b.phone.split(' ').join('')">{{ 'Tel.' | t }} {{ b.phone }}</a>
-            }
-            @if (b.email) {
-              <a [href]="'mailto:' + b.email">{{ b.email }}</a>
-            }
-            @for (slot of hours.rows(); track slot.days) {
-              <span class="footer-hours">{{ slot.days }} · {{ slot.time }}</span>
-            }
-          </address>
-        </section>
-
-        <!-- ACCESOS RÁPIDOS -->
-        <nav class="footer-column" [attr.aria-label]="'Accesos rápidos' | t">
-          <h2 class="footer-heading">{{ 'Accesos rápidos' | t }}</h2>
-          <ul class="footer-list">
-            <li><a routerLink="/">{{ 'Inicio' | t }}</a></li>
-            @if (b.moduleClasses) {
-              <li>
-                <a routerLink="/" fragment="clases" (click)="goToSection('clases', $event)">
-                  {{ b.classTermPlural }}
-                </a>
-              </li>
-            }
-            @if (b.moduleTraining) {
-              <li><a routerLink="/entrenar">{{ 'Entrenar' | t }}</a></li>
-            }
-            @if (b.moduleClasses) {
-              <li><a routerLink="/reservar">{{ 'Reservar' | t }} {{ business.lower(b.classTerm) }}</a></li>
-            }
-            <li><a routerLink="/panel">{{ 'Mi cuenta' | t }}</a></li>
-            <li>
-              <a routerLink="/" fragment="contacto" (click)="goToSection('contacto', $event)">
-                {{ 'Contacto' | t }}
-              </a>
-            </li>
-          </ul>
-        </nav>
-
-        <!-- REDES SOCIALES -->
-        <section class="footer-column">
-          <h2 class="footer-heading">{{ 'Redes sociales' | t }}</h2>
-          <ul class="footer-list footer-social">
+          <p>{{ 'Reserva tus clases y apunta tus rutinas en la misma app.' | t }}</p>
+          <ul class="footer-social">
             <li>
               @if (b.instagramUrl) {
-                <a [href]="b.instagramUrl" target="_blank" rel="noopener">
+                <a [href]="b.instagramUrl" target="_blank" rel="noopener" aria-label="Instagram">
                   <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'instagram' }" />
-                  Instagram
                 </a>
               } @else {
                 <span class="social-pending" [attr.title]="'Instagram (' + ('próximamente' | t) + ')'">
                   <ng-container *ngTemplateOutlet="icon; context: { $implicit: 'instagram' }" />
-                  Instagram
                 </span>
               }
             </li>
           </ul>
         </section>
+
+        <!-- ENTRENA -->
+        <nav class="footer-column" [attr.aria-label]="'Accesos rápidos' | t">
+          <h2 class="footer-heading">{{ 'Entrena' | t }}</h2>
+          <ul class="footer-list">
+            @if (b.moduleClasses) {
+              <li>
+                <a routerLink="/" fragment="clases" (click)="goToSection('clases', $event)">{{ b.classTermPlural }}</a>
+              </li>
+              <li><a routerLink="/reservar">{{ 'Reservar' | t }} {{ business.lower(b.classTerm) }}</a></li>
+            }
+            @if (b.moduleTraining) {
+              <li><a routerLink="/entrenar">{{ 'Mis rutinas' | t }}</a></li>
+            }
+            <li><a routerLink="/panel">{{ 'Mi cuenta' | t }}</a></li>
+          </ul>
+        </nav>
+
+        <!-- HORARIO -->
+        <section class="footer-column">
+          <h2 class="footer-heading">{{ 'Horario' | t }}</h2>
+          <dl class="footer-hours">
+            @for (slot of hours.rows(); track slot.days) {
+              <div>
+                <dt>{{ slot.days }}</dt>
+                <dd class="num">
+                  @for (shift of slot.time.split(' · '); track $index) {
+                    <span>{{ shift }}</span>
+                  }
+                </dd>
+              </div>
+            }
+          </dl>
+        </section>
+
+        <!-- CONTACTO -->
+        <section class="footer-column">
+          <h2 class="footer-heading">{{ 'Contacto' | t }}</h2>
+          <address class="footer-list">
+            @if (business.fullAddress()) {
+              <a routerLink="/" fragment="contacto" (click)="goToSection('contacto', $event)">{{ business.fullAddress() }}</a>
+            }
+            @if (b.phone) {
+              <a [href]="'tel:' + b.phone.split(' ').join('')" class="num">{{ b.phone }}</a>
+            }
+            @if (b.email) {
+              <a [href]="'mailto:' + b.email">{{ b.email }}</a>
+            }
+          </address>
+        </section>
       </div>
 
-      <nav class="footer-legal" [attr.aria-label]="'Información legal' | t">
-        <a routerLink="/politica-de-cookies">{{ 'Política de cookies' | t }}</a>
-        <span aria-hidden="true">·</span>
-        <a routerLink="/politica-de-privacidad">{{ 'Política de privacidad' | t }}</a>
-        <span aria-hidden="true">·</span>
-        <a routerLink="/aviso-legal">{{ 'Aviso legal' | t }}</a>
-      </nav>
-
-      <p class="footer-copyright">
-        © {{ year }} {{ business.name() }} · {{ 'Todos los derechos reservados' | t }}
-      </p>
+      <div class="footer-bottom">
+        <p class="footer-copyright">© {{ year }} {{ business.name() }}</p>
+        <nav class="footer-legal" [attr.aria-label]="'Información legal' | t">
+          <a routerLink="/politica-de-cookies">{{ 'Cookies' | t }}</a>
+          <a routerLink="/politica-de-privacidad">{{ 'Privacidad' | t }}</a>
+          <a routerLink="/aviso-legal">{{ 'Aviso legal' | t }}</a>
+        </nav>
+      </div>
     </div>
   </footer>
 

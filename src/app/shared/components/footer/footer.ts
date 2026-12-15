@@ -3,6 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
 import { Business } from '../../../core/services/business';
+import { Auth } from '../../../core/services/auth';
 import { Brand } from '../brand/brand';
 import { PublicHours } from '../../../core/services/public-hours';
 import { TranslatePipe } from '../../../core/i18n/i18n';
@@ -17,6 +18,7 @@ export class Footer {
   private readonly router = inject(Router);
 
   readonly business = inject(Business);
+  readonly auth = inject(Auth);
   readonly hours = inject(PublicHours);
   readonly year = new Date().getFullYear();
 

@@ -65,6 +65,16 @@
       </svg>
     </div>
   </div>
+
+  <!-- Cifras reales del centro, sacadas del catálogo y del horario -->
+  @if (business.settings().moduleClasses && slots().length) {
+    <dl class="hero-stats">
+      <div><dd class="num">{{ classes().length }}</dd><dt>{{ business.lower(business.settings().classTermPlural) }} {{ 'distintas' | t }}</dt></div>
+      <div><dd class="num">{{ slots().length }}</dd><dt>{{ 'sesiones cada semana' | t }}</dt></div>
+      <div><dd class="num">{{ coachCount() }}</dd><dt>{{ 'monitores' | t }}</dt></div>
+      <div><dd class="num">{{ lateCancelHours }}<small> h</small></dd><dt>{{ 'para cancelar gratis' | t }}</dt></div>
+    </dl>
+  }
 </section>
 
 <!-- PRÓXIMAS SESIONES -->
@@ -277,36 +287,53 @@
 }
 }
 
-<!-- CONTACTO -->
+<!-- CONTACTO: tres tarjetas (dónde, cómo contactar y cuándo) -->
 <section class="contact" id="contacto" aria-labelledby="contact-title">
-  <div class="section-inner contact-grid">
-    <div>
+  <div class="section-inner">
+    <header class="section-header">
       <span class="kicker">{{ 'Ven a entrenar' | t }}</span>
       <h2 class="section-title" id="contact-title">{{ 'Dónde estamos' | t }}</h2>
-      @if (business.defaultBrand()) {
-        <p class="contact-note">
-        {{ 'PULSO es un proyecto académico: el gimnasio, la dirección y los datos de contacto son inventados.' | t }}
-      </p>
-      }
-      <address>{{ business.fullAddress() }}</address>
-      @if (business.settings().phone; as phone) {
-        <p>{{ 'Teléfono' | t }}: {{ phone }}</p>
-      }
-      @if (business.settings().email; as email) {
-        <p>{{ email }}</p>
-      }
+    </header>
+
+    <div class="contact-tiles">
+      <article class="contact-tile">
+        <span class="contact-icon"><app-icon name="home" /></span>
+        <h3>{{ 'Dirección' | t }}</h3>
+        <address>{{ business.fullAddress() }}</address>
+      </article>
+
+      <article class="contact-tile">
+        <span class="contact-icon"><app-icon name="phone" /></span>
+        <h3>{{ 'Llámanos o escribe' | t }}</h3>
+        @if (business.settings().phone; as phone) {
+          <a [href]="'tel:' + phone.split(' ').join('')" class="num">{{ phone }}</a>
+        }
+        @if (business.settings().email; as email) {
+          <a [href]="'mailto:' + email">{{ email }}</a>
+        }
+      </article>
+
+      <article class="contact-tile contact-tile-dark">
+        <span class="contact-icon"><app-icon name="clock" /></span>
+        <h3>{{ 'Horario de apertura' | t }}</h3>
+        <dl class="contact-hours">
+          @for (slot of hours.rows(); track slot.days) {
+            <div>
+              <dt>{{ slot.days }}</dt>
+              <dd class="num">{{ slot.time }}</dd>
+            </div>
+          }
+        </dl>
+        <span class="contact-status" [class.is-open]="hours.openStatus().open">
+          <span class="status-dot" aria-hidden="true"></span>{{ hours.openStatus().label }}
+        </span>
+      </article>
     </div>
 
-    <div>
-      <h3>{{ 'Horario de apertura' | t }}</h3>
-      <dl class="contact-hours">
-        @for (slot of hours.rows(); track slot.days) {
-          <div>
-            <dt>{{ slot.days }}</dt>
-            <dd>{{ slot.time }}</dd>
-          </div>
-        }
-      </dl>
-    </div>
+    @if (business.defaultBrand()) {
+      <p class="contact-note">
+        {{ 'PULSO es un proyecto académico: el gimnasio, la dirección y los datos de contacto son inventados.' | t }}
+      </p>
+    }
   </div>
 </section>
