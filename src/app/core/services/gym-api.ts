@@ -1045,6 +1045,11 @@ export class GymApi {
     return this.http.post<BookingResponse>(`${this.bookingsUrl}/admin`, request);
   }
 
+  /** Clase particular apuntada en recepción, a una hora libre de un monitor. */
+  createAdminPrivateBooking(request: CreateAdminBookingRequest): Observable<BookingResponse> {
+    return this.http.post<BookingResponse>(`${this.bookingsUrl}/admin/private`, request);
+  }
+
   // ----- Planes y cuotas -----
 
   getPlans(): Observable<MembershipPlan[]> {

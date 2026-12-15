@@ -2216,3 +2216,26 @@ button.today-tile:hover {
   border-color: var(--gold);
   color: var(--gold-text);
 }
+
+/* Nueva reserva: horario o clase particular */
+.admin .booking-kind {
+  display: flex;
+  width: 100%;
+  margin: 6px 0 14px;
+}
+
+.admin .booking-kind button {
+  flex: 1;
+}
+
+.admin .slots button small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.7rem;
+  font-weight: 500;
+  opacity: 0.7;
+}
+
+.admin .slots:has(small) {
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+}

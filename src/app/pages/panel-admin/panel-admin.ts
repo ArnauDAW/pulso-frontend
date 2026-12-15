@@ -281,6 +281,8 @@ export class PanelAdmin {
   newBookingSuccess = '';
   loadingSlots = false;
   availableSlotsForDate: string[] = [];
+  /** Monitor libre de cada hora, en modo clase particular. */
+  privateCoachByTime: Record<string, string> = {};
   /** Reserva a una hora libre elegida a mano, aunque el gimnasio esté cerrado. */
   newBookingForm = {
     clientId: null as number | null,
@@ -288,6 +290,7 @@ export class PanelAdmin {
     date: '',
     time: '',
     notes: '',
+    privateSession: false,
   };
 
   // CONTROL MENÚ MÓVIL
@@ -1798,6 +1801,7 @@ export class PanelAdmin {
       date: today,
       time: '',
       notes: '',
+      privateSession: false,
     };
     this.newBookingError = '';
     this.newBookingSuccess = '';
@@ -1884,6 +1888,27 @@ export class PanelAdmin {
     this.loadingSlots = true;
     this.newBookingForm.time = '';
     this.availableSlotsForDate = [];
+    this.privateCoachByTime = {};
+
+    if (this.newBookingForm.privateSession) {
+      // Horas en las que algún monitor de esa actividad está libre (igual que las ve el socio)
+      this.gymApi
+        .getPrivateFreeTimes(classId, date)
+        .pipe(refreshView(this.cdr))
+        .subscribe({
+          next: (times) => {
+            if (date !== this.newBookingForm.date || classId !== Number(this.newBookingForm.classId) || !this.newBookingForm.privateSession) return;
+            this.availableSlotsForDate = times.map((t) => t.time.slice(0, 5));
+            this.privateCoachByTime = Object.fromEntries(times.map((t) => [t.time.slice(0, 5), t.coach]));
+            this.newBookingForm.time = '';
+            this.loadingSlots = false;
+          },
+          error: () => {
+            if (date === this.newBookingForm.date) this.loadingSlots = false;
+          },
+        });
+      return;
+    }
 
     // Sesiones de esa clase ese día con plazas libres (igual que las ve el socio)
     this.gymApi
@@ -1891,7 +1916,7 @@ export class PanelAdmin {
       .pipe(refreshView(this.cdr))
       .subscribe({
         next: (sessions: ClassSession[]) => {
-          if (date !== this.newBookingForm.date || classId !== Number(this.newBookingForm.classId)) return;
+          if (date !== this.newBookingForm.date || classId !== Number(this.newBookingForm.classId) || this.newBookingForm.privateSession) return;
           this.availableSlotsForDate = sessions
             .filter((s) => s.classId === classId && s.free > 0 && !s.suspended)
             .map((s) => s.startTime.slice(11, 16));
@@ -1906,7 +1931,7 @@ export class PanelAdmin {
   }
 
   submitNewBooking(): void {
-    const { clientId, classId, date, time, notes } =
+    const { clientId, classId, date, time, notes, privateSession } =
       this.newBookingForm;
     if (!clientId || !classId || !date || !time) {
       this.newBookingError = 'Por favor, completa socio, clase, día y sesión.';
@@ -1924,7 +1949,8 @@ export class PanelAdmin {
       notes: notes.trim() || undefined,
     };
 
-    this.gymApi.createAdminBooking(payload).pipe(refreshView(this.cdr)).subscribe({
+    const request = privateSession ? this.gymApi.createAdminPrivateBooking(payload) : this.gymApi.createAdminBooking(payload);
+    request.pipe(refreshView(this.cdr)).subscribe({
       next: (created) => {
         this.submittingNewBooking = false;
         this.bookings = [...this.bookings, created].sort(
@@ -1933,7 +1959,9 @@ export class PanelAdmin {
         if (this.selectedClient?.id === created.clientId) {
           this.clientBookings = [...this.clientBookings, created];
         }
-        this.bookingActionSuccess = `Reserva #${created.id} creada para ${created.clientName}.`;
+        this.bookingActionSuccess = created.privateSession
+          ? `Clase particular #${created.id} para ${created.clientName} con ${created.coach}.`
+          : `Reserva #${created.id} creada para ${created.clientName}.`;
         this.closeNewBookingModal();
       },
       error: (err) => {

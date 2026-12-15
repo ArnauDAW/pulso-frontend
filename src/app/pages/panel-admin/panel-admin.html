@@ -1052,8 +1052,15 @@
           </select>
         </div>
 
+        <div class="segmented booking-kind" role="group" aria-label="Tipo de reserva">
+          <button type="button" [class.active]="!newBookingForm.privateSession" [attr.aria-pressed]="!newBookingForm.privateSession"
+            (click)="newBookingForm.privateSession = false; onNewBookingDateChange()">Clase del horario</button>
+          <button type="button" [class.active]="newBookingForm.privateSession" [attr.aria-pressed]="newBookingForm.privateSession"
+            (click)="newBookingForm.privateSession = true; onNewBookingDateChange()">Clase particular</button>
+        </div>
+
         <label class="field">
-          <span>Clase</span>
+          <span>{{ newBookingForm.privateSession ? 'Actividad' : 'Clase' }}</span>
           <select [(ngModel)]="newBookingForm.classId" name="classId" (ngModelChange)="onNewBookingDateChange()" required>
             <option [ngValue]="null" disabled>Elige una clase…</option>
             @for (s of gymClasses; track s.id) {
@@ -1070,13 +1077,17 @@
         </label>
 
         <div class="field" role="group" aria-label="Sesión">
-          <span class="field-heading">Sesión</span>
+          <span class="field-heading">{{ newBookingForm.privateSession ? 'Hora' : 'Sesión' }}</span>
           @if (!newBookingForm.classId) {
             <p class="hint">Elige primero la clase.</p>
           } @else if (loadingSlots) {
-            <p class="hint">Consultando sesiones…</p>
+            <p class="hint">{{ newBookingForm.privateSession ? 'Buscando monitores libres…' : 'Consultando sesiones…' }}</p>
           } @else if (availableSlotsForDate.length === 0) {
-            <p class="hint">Esa clase no tiene sesiones con plazas libres este día.</p>
+            <p class="hint">
+              {{ newBookingForm.privateSession
+                ? 'Ningún monitor de esta actividad está libre ese día (o el gimnasio cierra). Prueba otro día.'
+                : 'Esa clase no tiene sesiones con plazas libres este día.' }}
+            </p>
           } @else {
             <div class="slots">
               @for (slot of availableSlotsForDate; track slot) {
@@ -1088,6 +1099,9 @@
                   (click)="newBookingForm.time = slot"
                 >
                   {{ slot }}
+                  @if (privateCoachByTime[slot]; as coach) {
+                    <small>{{ coach }}</small>
+                  }
                 </button>
               }
             </div>
