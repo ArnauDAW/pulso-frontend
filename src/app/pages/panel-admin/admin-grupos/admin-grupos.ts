@@ -5,6 +5,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, forkJoin } from 'rxjs';
 import { Icon } from '../../../shared/panel/icon';
 import { Dialogs } from '../../../shared/panel/dialogs';
+import { Modal } from '../../../shared/panel/modal';
 import {
   AdminClient,
   ClassSlot,
@@ -44,7 +45,7 @@ const addDays = (key: string, days: number) => {
  */
 @Component({
   selector: 'app-admin-grupos',
-  imports: [Icon, FormsModule, NgTemplateOutlet],
+  imports: [Icon, FormsModule, NgTemplateOutlet, Modal],
   templateUrl: './admin-grupos.html',
   styleUrl: './admin-grupos.css',
 })
@@ -84,7 +85,8 @@ export class AdminGrupos implements OnInit {
     DAYS_SHORT.map((label, i) => ({
       label,
       slots: this.slots()
-        .filter((s) => s.dayOfWeek === i + 1)
+        // El entrenamiento personal (1 o 2 plazas) no tiene sentido como grupo
+        .filter((s) => s.dayOfWeek === i + 1 && s.format !== 'PERSONAL')
         .sort((a, b) => a.startTime.localeCompare(b.startTime)),
     })).filter((day) => day.slots.length),
   );

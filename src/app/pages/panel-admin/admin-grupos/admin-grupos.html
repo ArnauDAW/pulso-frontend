@@ -124,8 +124,7 @@
 </ng-template>
 
 @if (mode()) {
-  <div class="form-backdrop" (click)="close()"></div>
-  <section class="card group-form" role="dialog" aria-modal="true" aria-labelledby="group-form-title">
+  <dialog appModal class="modal group-form" aria-labelledby="group-form-title" (dismissed)="close()">
     <h2 id="group-form-title">
       @switch (mode()) {
         @case ('create') { Nuevo grupo de entreno }
@@ -217,7 +216,7 @@
         </div>
       </form>
     }
-  </section>
+  </dialog>
 }
 
 <ng-template #clientPicker let-multi="multi">
