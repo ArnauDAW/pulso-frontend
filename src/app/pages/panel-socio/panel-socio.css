@@ -722,3 +722,26 @@
     flex-wrap: wrap;
   }
 }
+
+.next-visit-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.9rem;
+}
+
+.next-visit-group app-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--gold);
+}
+
+.next-visit-group b {
+  color: #f0b44c;
+}
+
+.next-visit-group b.yes {
+  color: #7fd39b;
+}

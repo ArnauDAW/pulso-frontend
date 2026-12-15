@@ -85,6 +85,12 @@
                 <span>{{ booking.coach }} · {{ booking.privateSession ? 'Clase particular' : booking.room }}</span>
               }
             </div>
+            @if (booking.groupName) {
+              <p class="next-visit-group">
+                <app-icon name="users" />{{ booking.groupName }} ·
+                <b [class.yes]="booking.attendanceConfirmed">{{ (booking.attendanceConfirmed ? 'Has confirmado que vas' : 'Sin confirmar') | t }}</b>
+              </p>
+            }
             @if (booking.notes) {
               <p class="next-visit-notes">{{ booking.notes }}</p>
             }
@@ -299,10 +305,14 @@
                   {{ (cancellingId === booking.id ? 'Cancelando...' : 'Cancelar reserva') | t }}
                 </button>
               }
-              <button type="button" class="btn btn-ghost" (click)="addToCalendar(booking)"><app-icon name="calendar" />{{ 'Añadir al calendario' | t }}</button>
-              <a routerLink="/reservar" [queryParams]="{ clase: booking.classId }" class="btn btn-ghost">
-                {{ 'Ver más sesiones de esta clase' | t }}
-              </a>
+              @if (booking.status !== 'CANCELLED') {
+                <button type="button" class="btn btn-ghost" (click)="addToCalendar(booking)"><app-icon name="calendar" />{{ 'Añadir al calendario' | t }}</button>
+              }
+              @if (!booking.groupId) {
+                <a routerLink="/reservar" [queryParams]="{ clase: booking.classId }" class="btn btn-ghost">
+                  {{ 'Ver más sesiones de esta clase' | t }}
+                </a>
+              }
             </div>
           </article>
         } @empty {
@@ -584,7 +594,7 @@
   <div class="visit-info">
     <div class="visit-title">
       <h2>{{ booking.className }}</h2>
-      <span class="chip" [attr.data-status]="booking.status">{{ statusLabel(booking.status, booking.lateCancellation, booking.cancelledByGym) }}</span>
+      <span class="chip" [attr.data-status]="booking.status">{{ booking.groupId && booking.status === 'CANCELLED' && booking.attendanceConfirmed === false ? ('No vas' | t) : statusLabel(booking.status, booking.lateCancellation, booking.cancelledByGym) }}</span>
     </div>
     <p class="first-upper">{{ booking.startTime | ldate: "EEEE, d 'de' MMMM" }}</p>
     <p class="num">
