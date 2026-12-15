@@ -99,10 +99,15 @@
   gap: 20px;
 }
 
+/* Tarjeta oscura con el brillo coral y la línea de pulso de PULSO a la derecha de la hora */
 .next-visit {
   padding: 28px;
   border-radius: 20px;
-  background: var(--ink);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 40'%3E%3Cpath d='M0 20 H70 L80 4 L94 36 L106 10 L114 20 H180' fill='none' stroke='%23ff5a36' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E")
+      right 28px top 92px / 150px 34px no-repeat,
+    radial-gradient(circle at 100% 0%, rgba(255, 90, 54, 0.35) 0%, rgba(255, 90, 54, 0) 45%),
+    var(--ink);
   color: #fff;
 }
 
@@ -744,4 +749,13 @@
 
 .next-visit-group b.yes {
   color: #7fd39b;
+}
+
+/* En móvil estrecho la hora ocupa todo el ancho: sin línea de pulso */
+@media (max-width: 520px) {
+  .next-visit {
+    background:
+      radial-gradient(circle at 100% 0%, rgba(255, 90, 54, 0.35) 0%, rgba(255, 90, 54, 0) 45%),
+      var(--ink);
+  }
 }
