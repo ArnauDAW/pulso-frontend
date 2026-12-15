@@ -71,6 +71,11 @@ export class Login {
         error: (error) => {
           if (error.status === 0) {
             this.errorMessage = 'No se ha podido conectar con el servidor. Inténtalo de nuevo.';
+          } else if (error.status === 428) {
+            // Cuenta sin confirmar: se le envía un código y se pasa a introducirlo
+            void this.router.navigate(['/confirmar-correo'], {
+              queryParams: { correo: this.email.trim().toLowerCase() },
+            });
           } else if (error.status === 401) {
             this.errorMessage = 'Correo o contraseña incorrectos.';
           } else if (error.status === 400) {

@@ -92,9 +92,11 @@ export class Registro {
       )
       .subscribe({
         next: (response) => {
-          this.auth.saveSession(response);
-          // Primer paso tras registrarse: la encuesta para adaptar las rutinas
-          void this.router.navigate(['/bienvenida']);
+          // Falta confirmar el correo: el código ya va de camino
+          void this.router.navigate(['/confirmar-correo'], {
+            queryParams: { correo: response.email },
+            state: { demoCode: response.demoCode ?? null, sent: true },
+          });
         },
         error: (error) => {
           if (error.status === 0) {
@@ -104,6 +106,8 @@ export class Registro {
               error.error?.message || error.error?.detail || 'Revisa los datos introducidos.';
           } else if (error.status === 429) {
             this.errorMessage = 'Demasiados intentos. Espera un poco y vuelve a probar.';
+          } else if (error.status === 503) {
+            this.errorMessage = error.error?.message || 'No hemos podido enviarte el correo. Inténtalo de nuevo.';
           } else {
             this.errorMessage = 'No se ha podido completar el registro. Inténtalo de nuevo.';
           }

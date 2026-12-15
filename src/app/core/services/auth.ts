@@ -27,9 +27,16 @@ export interface ActivateAccountRequest {
 export interface VerificationResponse {
   message: string;
   /**
-   * PULSO no envía correos: en esta demo el servidor devuelve el código para
-   * enseñarlo en pantalla.
+   * Solo sin servidor de correo (demo local): el código se enseña en pantalla. En
+   * producción llega por correo y aquí viene nulo.
    */
+  demoCode?: string | null;
+}
+
+/** Alta hecha: falta confirmar el correo con el código que le ha llegado. */
+export interface RegisterResponse {
+  email: string;
+  message: string;
   demoCode?: string | null;
 }
 
@@ -99,9 +106,14 @@ export class Auth {
     this.sessionEndReason.set(reason);
   }
 
-  /** Crea la cuenta y devuelve la sesión ya iniciada. */
-  register(request: RegisterRequest): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${this.apiUrl}/register`, request);
+  /** Crea la cuenta y envía el código para confirmar el correo (la sesión se abre al confirmarlo). */
+  register(request: RegisterRequest): Observable<RegisterResponse> {
+    return this.http.post<RegisterResponse>(`${this.apiUrl}/register`, request);
+  }
+
+  /** Confirma el correo con el código y devuelve la sesión iniciada. */
+  confirmEmail(email: string, code: string): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${this.apiUrl}/confirm-email`, { email, code });
   }
 
   requestVerification(request: VerificationRequest): Observable<VerificationResponse> {

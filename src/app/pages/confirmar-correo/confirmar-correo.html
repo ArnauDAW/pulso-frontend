@@ -1,0 +1,63 @@
+<section class="register-page">
+  <app-auth-panel />
+
+  <a class="back-home" routerLink="/" [attr.aria-label]="'Volver al inicio' | t" [attr.title]="'Volver al inicio' | t">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M19 12H5"></path>
+      <path d="m12 19-7-7 7-7"></path>
+    </svg>
+    <span>{{ 'Volver al inicio' | t }}</span>
+  </a>
+
+  <div class="register-container">
+    <div class="register-heading">
+      <span class="eyebrow">{{ 'UN ÚLTIMO PASO' | t }}</span>
+      <h1>{{ 'Confirma tu correo.' | t }}</h1>
+      <p>{{ 'Para que nadie use un correo que no es suyo, introduce el código de seis cifras que te hemos enviado.' | t }}</p>
+    </div>
+
+    @if (errorMessage) {
+      <p class="register-error" role="alert">{{ errorMessage | t }}</p>
+    }
+    @if (successMessage) {
+      <p class="register-success" role="status">{{ successMessage | t }}</p>
+    }
+
+    <form class="register-form" (ngSubmit)="confirm()">
+      <div class="phone-summary">
+        <span class="summary-label">{{ 'CORREO' | t }}</span>
+        <strong>{{ email }}</strong>
+        <a class="link-button" routerLink="/registro">{{ 'Cambiar' | t }}</a>
+      </div>
+
+      @if (demoCode) {
+        <p class="demo-code" role="status">
+          {{ 'Código de demostración' | t }}: <strong>{{ demoCode }}</strong>
+          <span>{{ 'Este servidor no tiene correo configurado; en producción llega por correo.' | t }}</span>
+        </p>
+      }
+
+      <div class="form-field">
+        <label for="code">{{ 'Código de verificación' | t }}</label>
+        <input id="code" type="text" name="code" [(ngModel)]="code" placeholder="000000" inputmode="numeric"
+          autocomplete="one-time-code" maxlength="6" required />
+      </div>
+
+      <button class="register-button" type="submit" [disabled]="loading">
+        {{ (loading ? 'Comprobando…' : 'Confirmar y entrar') | t }}
+        @if (!loading) {
+          <span aria-hidden="true">→</span>
+        }
+      </button>
+
+      <button class="resend-button" type="button" [disabled]="loading" (click)="resend()">
+        {{ 'No me ha llegado: enviar otro código' | t }}
+      </button>
+    </form>
+
+    <div class="register-footer">
+      <span>PULSO</span>
+      <p>{{ 'Entrena con sentido.' | t }}</p>
+    </div>
+  </div>
+</section>

@@ -19,6 +19,12 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/registro/registro').then((m) => m.Registro),
   },
   {
+    path: 'confirmar-correo',
+    title: 'Confirma tu correo · PULSO',
+    loadComponent: () =>
+      import('./pages/confirmar-correo/confirmar-correo').then((m) => m.ConfirmarCorreo),
+  },
+  {
     path: 'activar-cuenta',
     title: 'Activa tu cuenta · PULSO',
     loadComponent: () =>
