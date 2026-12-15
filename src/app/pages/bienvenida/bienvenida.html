@@ -1,0 +1,192 @@
+<section class="survey">
+  <div class="survey-inner">
+    @if (step() !== 'resultado') {
+      <header class="survey-head">
+        <span class="eyebrow">{{ (editing() ? 'Revisa tus datos' : 'Bienvenido' + (name ? ', ' + name : '')) | t }}</span>
+        <p class="step-count">{{ 'Pregunta' | t }} {{ stepIndex() + 1 }} {{ 'de' | t }} {{ totalQuestions }}</p>
+        <div class="bar" role="progressbar" [attr.aria-valuenow]="stepIndex() + 1" aria-valuemin="1" [attr.aria-valuemax]="totalQuestions">
+          <i [style.width.%]="((stepIndex() + 1) / totalQuestions) * 100"></i>
+        </div>
+      </header>
+    }
+
+    @switch (step()) {
+      @case ('objetivo') {
+        <h1>{{ '¿Qué quieres conseguir?' | t }}</h1>
+        <p class="lead">{{ 'Con unas pocas preguntas adaptamos las rutinas a ti. Tardas menos de un minuto.' | t }}</p>
+        <div class="options">
+          @for (g of goals; track g) {
+            <button type="button" class="option" [class.on]="goal() === g" (click)="choose(goal, g)">
+              <span class="icon" aria-hidden="true">{{ goalHints[g].icon }}</span>
+              <span><strong>{{ goalLabels[g] | t }}</strong><small>{{ goalHints[g].hint | t }}</small></span>
+            </button>
+          }
+        </div>
+      }
+
+      @case ('experiencia') {
+        <h1>{{ '¿Cuánto tiempo llevas entrenando con pesas?' | t }}</h1>
+        <div class="options">
+          @for (e of experiences; track e) {
+            <button type="button" class="option" [class.on]="experience() === e" (click)="choose(experience, e)">
+              <span><strong>{{ experienceLabels[e] | t }}</strong><small>{{ experienceHints[e] | t }}</small></span>
+            </button>
+          }
+        </div>
+      }
+
+      @case ('sobre-ti') {
+        <h1>{{ 'Cuéntanos un poco de ti' | t }}</h1>
+        <p class="lead">{{ 'La edad cambia mucho cómo conviene entrenar. Si prefieres no decirlo, pulsa «Siguiente».' | t }}</p>
+        <label class="field">
+          <span>{{ 'Edad' | t }}</span>
+          <span class="with-unit">
+            <input type="number" inputmode="numeric" min="14" max="99" [ngModel]="age()" (ngModelChange)="age.set(toNumber($event))" placeholder="35" />
+            <em>{{ 'años' | t }}</em>
+          </span>
+        </label>
+        @if (age() !== null && (age()! < 14 || age()! > 99)) {
+          <p class="error">{{ 'La edad debe estar entre 14 y 99 años.' | t }}</p>
+        }
+        <p class="label">{{ 'Sexo' | t }} <small>({{ 'opcional' | t }})</small></p>
+        <div class="options row">
+          @for (s of sexes; track s) {
+            <button type="button" class="option small" [class.on]="sex() === s" (click)="sex.set(sex() === s ? null : s)">{{ sexLabels[s] | t }}</button>
+          }
+        </div>
+      }
+
+      @case ('cuerpo') {
+        <h1>{{ '¿Cuánto mides y cuánto pesas?' | t }}</h1>
+        <p class="lead">{{ 'Sirve para calcular tu IMC y evitar ejercicios de impacto si no te convienen. Es opcional.' | t }}</p>
+        <div class="two">
+          <label class="field">
+            <span>{{ 'Altura' | t }}</span>
+            <span class="with-unit">
+              <input type="number" inputmode="numeric" min="120" max="230" [ngModel]="heightCm()" (ngModelChange)="heightCm.set(toNumber($event))" placeholder="170" />
+              <em>cm</em>
+            </span>
+          </label>
+          <label class="field">
+            <span>{{ 'Peso' | t }}</span>
+            <span class="with-unit">
+              <input type="number" inputmode="decimal" min="30" max="250" step="0.5" [ngModel]="weightKg()" (ngModelChange)="weightKg.set(toNumber($event))" placeholder="70" />
+              <em>kg</em>
+            </span>
+          </label>
+        </div>
+        @if (bmi(); as b) {
+          <p class="bmi">{{ 'Tu IMC' | t }}: <strong>{{ b }}</strong></p>
+        }
+        @if (!canContinue()) {
+          <p class="error">{{ 'La altura va de 120 a 230 cm y el peso de 30 a 250 kg.' | t }}</p>
+        }
+      }
+
+      @case ('tiempo') {
+        <h1>{{ '¿Cuándo puedes venir?' | t }}</h1>
+        <p class="label">{{ 'Días que sueles tener libres' | t }}</p>
+        <div class="options row days">
+          @for (d of days; track d) {
+            <button type="button" class="option small" [class.on]="availableDays().includes(d)" [attr.aria-pressed]="availableDays().includes(d)" (click)="toggleDay(d)">
+              {{ dayLabels[d] | t }}
+            </button>
+          }
+        </div>
+        <p class="label">{{ 'Tiempo para cada entreno' | t }}</p>
+        <div class="options row">
+          @for (m of minuteOptions; track m) {
+            <button type="button" class="option small" [class.on]="sessionMinutes() === m" (click)="sessionMinutes.set(m)">{{ m }} min</button>
+          }
+        </div>
+      }
+
+      @case ('lesiones') {
+        <h1>{{ '¿Tienes alguna molestia o lesión?' | t }}</h1>
+        <p class="lead">{{ 'Cambiaremos los ejercicios que carguen esa zona.' | t }}</p>
+        <div class="options row">
+          <button type="button" class="option small" [class.on]="injuries().length === 0" (click)="injuries.set([])">{{ 'Ninguna' | t }}</button>
+          @for (z of zones; track z) {
+            <button type="button" class="option small" [class.on]="injuries().includes(z)" [attr.aria-pressed]="injuries().includes(z)" (click)="toggleZone(z)">
+              {{ zoneLabels[z] | t }}
+            </button>
+          }
+        </div>
+      }
+
+      @case ('resultado') {
+        @if (result(); as r) {
+          @if (r.clientType; as ct) {
+            <span class="eyebrow">{{ 'Tu perfil' | t }}</span>
+            <h1>{{ ct.label }}</h1>
+            <p class="lead">{{ ct.description }}</p>
+            <div class="type-card">
+              <ul class="pauta">
+                <li><strong>{{ ct.maxSets }}</strong><span>{{ 'series por ejercicio' | t }}</span></li>
+                <li><strong>{{ reps(ct.repsMin, ct.repsMax) }}</strong><span>{{ 'repeticiones' | t }}</span></li>
+                <li><strong>{{ ct.restSeconds }} s</strong><span>{{ 'de descanso' | t }}</span></li>
+                <li><strong>{{ ct.sessionMinutes }} min</strong><span>{{ 'por sesión' | t }}</span></li>
+              </ul>
+              @if (ct.why.length) {
+                <p class="why">{{ 'Por qué' | t }}: {{ ct.why.join(' · ') }}</p>
+              }
+              <ul class="tips">
+                @for (tip of ct.tips; track tip) {
+                  <li>{{ tip }}</li>
+                }
+              </ul>
+            </div>
+          }
+
+          <h2>{{ 'Rutinas adaptadas a ti' | t }}</h2>
+          <p class="lead">{{ 'Son rutinas del gimnasio ajustadas a tu perfil. Elige una para empezar; podrás cambiarla cuando quieras.' | t }}</p>
+          <div class="routines">
+            @for (s of r.routines; track s.templateId; let first = $first) {
+              <article class="routine" [class.best]="first">
+                @if (first) {
+                  <span class="tag">{{ 'La que más te encaja' | t }}</span>
+                }
+                <h3>{{ s.name }}</h3>
+                <p class="meta">{{ s.daysPerWeek }} {{ 'días/semana' | t }} · {{ 'unos' | t }} {{ s.estimatedMinutes }} min · {{ s.levelLabel }}</p>
+                <ul class="plan">
+                  @for (x of s.plan; track x.exerciseId) {
+                    <li>
+                      <span>{{ x.name }}</span>
+                      <b>{{ x.cardio ? reps(x.repsMin, x.repsMax) + ' min' : x.sets + ' × ' + reps(x.repsMin, x.repsMax) }}</b>
+                      @if (x.replaces) {
+                        <small>{{ 'en lugar de' | t }} {{ x.replaces }}</small>
+                      }
+                    </li>
+                  }
+                </ul>
+                <button type="button" class="button button-gold big" [disabled]="adding() !== null" (click)="start(s.templateId)">
+                  {{ (adding() === s.templateId ? 'Añadiendo…' : 'Empezar con esta rutina') | t }}
+                </button>
+              </article>
+            } @empty {
+              <p class="muted">{{ 'Ahora mismo no hay rutinas del gimnasio para recomendarte.' | t }}</p>
+            }
+          </div>
+          <p class="skip"><a routerLink="/entrenar">{{ 'Prefiero mirarlo luego' | t }}</a></p>
+        }
+      }
+    }
+
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+
+    @if (step() !== 'resultado') {
+      <nav class="actions">
+        @if (stepIndex() > 0) {
+          <button type="button" class="button button-ghost big" (click)="back()">← {{ 'Atrás' | t }}</button>
+        } @else {
+          <a class="button button-ghost big" routerLink="/entrenar">{{ 'Ahora no' | t }}</a>
+        }
+        <button type="button" class="button button-gold big" [disabled]="!canContinue() || saving()" (click)="next()">
+          {{ (saving() ? 'Preparando tus rutinas…' : step() === 'lesiones' ? 'Ver mis rutinas' : 'Siguiente') | t }} →
+        </button>
+      </nav>
+    }
+  </div>
+</section>

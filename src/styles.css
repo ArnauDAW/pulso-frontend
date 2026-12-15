@@ -1,0 +1,368 @@
+/* GLOBAL */
+
+/*
+ * SISTEMA DE DISEÑO PULSO
+ * Grafito y coral energético sobre neutros limpios; los mismos que los paneles.
+ * (Las variables conservan los nombres --gold* de la base: ahora son el coral de marca.)
+ */
+:root {
+  /* Marca */
+  --ink: #16181d;
+  --ink-soft: #3a3e47;
+  --gold: #ff5a36;
+  --gold-soft: #ffb29f;
+  --gold-text: #c23b1b; /* coral legible sobre fondos claros */
+
+  /* Neutros */
+  --cream: #f5f6f8;
+  --cream-deep: #e9ebef;
+  --paper: #ffffff;
+  --sand: #dfe2e8;
+  --muted: #646a75;
+  --terracotta: #b8714c;
+
+  /* Estados */
+  --success: #4f7a52;
+  --danger: #b04a3c;
+
+  /* Tipografía */
+  --font-display: 'Archivo', 'Segoe UI', Arial, sans-serif;
+  --font-body: 'Manrope', 'Segoe UI', Arial, sans-serif;
+  /* Rótulos secundarios de marca (portada y login/registro). */
+  --font-brand-alt: 'Archivo', 'Segoe UI', Arial, sans-serif;
+
+  /* Formas */
+  --radius-sm: 10px;
+  --radius: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  --shadow-soft: 0 10px 30px rgba(22, 24, 29, 0.07);
+  --shadow-lift: 0 18px 45px rgba(22, 24, 29, 0.12);
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --header-height: 72px;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100%;
+  /* Evita el scroll horizontal. Se usa clip y no hidden porque hidden rompe
+     position: sticky, que usan los menús laterales de los paneles. */
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+
+body {
+  background-color: var(--cream);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+  /* Sin zoom por doble toque (los botones responden al momento) */
+  touch-action: manipulation;
+}
+
+/* iPhone hace zoom al escribir en campos con letra menor de 16 px y la página
+   se queda descolocada: en el móvil los campos nunca bajan de 16 px. */
+@media (max-width: 768px) {
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em) !important;
+  }
+}
+
+/* App instalada (PWA): pantalla fija como una app, sin el rebote del final de
+   página ni selección de texto al mantener pulsado en botones y menús. */
+.app-standalone,
+.app-standalone body {
+  overscroll-behavior: none;
+}
+
+.app-standalone button,
+.app-standalone a,
+.app-standalone nav {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+::selection {
+  background: var(--gold-soft);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+img {
+  max-width: 100%;
+}
+
+/* Aparición suave de las secciones al hacer scroll (directiva appReveal) */
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 0.8s var(--ease),
+    transform 0.8s var(--ease);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+@media (max-width: 768px) {
+  :root {
+    --header-height: 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* =========================================================
+   PIEZAS COMUNES
+   ========================================================= */
+.section-inner {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+.section-header {
+  margin-bottom: 28px;
+}
+
+.section-header-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.kicker {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.section-title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: clamp(30px, 3.6vw, 44px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.section-title em {
+  font-style: normal;
+}
+
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: var(--gold);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+  transition: gap 0.25s var(--ease);
+}
+
+.text-link:hover {
+  gap: 12px;
+}
+
+/* LOGO DE PULSO: el dibujo hace de máscara y toma el color del texto de alrededor.
+   El tamaño se cambia con --logo-h. */
+.brand-logo {
+  display: block;
+  height: var(--logo-h, 46px);
+  aspect-ratio: 400 / 211;
+  background: currentColor;
+  -webkit-mask: url('/images/pulso-logo.svg') center / contain no-repeat;
+  mask: url('/images/pulso-logo.svg') center / contain no-repeat;
+}
+
+/* BOTONES */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 24px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    transform 0.25s var(--ease),
+    box-shadow 0.25s var(--ease),
+    background-color 0.25s ease,
+    color 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.button svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.button:disabled,
+.button-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.button-gold {
+  background-color: var(--gold);
+  color: var(--ink);
+}
+
+.button-gold:hover {
+  background-color: #c8c463;
+}
+
+.button-ink {
+  background-color: var(--ink);
+  color: var(--paper);
+}
+
+.button-ink:hover {
+  background-color: #1f2024;
+}
+
+.button-outline {
+  border-color: var(--sand);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.button-outline:hover {
+  border-color: #cfccc4;
+  background-color: var(--cream);
+}
+
+.button-glass {
+  border-color: rgba(255, 255, 255, 0.45);
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.button-glass:hover {
+  background-color: rgba(255, 255, 255, 0.22);
+}
+
+.button-outline-light {
+  border-color: rgba(255, 253, 249, 0.4);
+  background: transparent;
+  color: var(--paper);
+}
+
+.button-outline-light:hover {
+  border-color: var(--paper);
+}
+
+.button-disabled {
+  border-color: rgba(255, 253, 249, 0.3);
+  background: transparent;
+  color: rgba(255, 253, 249, 0.75);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .text-link {
+    transition: none;
+  }
+}
+
+/* Código de verificación de la demo (PULSO no envía SMS) */
+.demo-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border: 1px dashed var(--gold);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 90, 54, 0.07);
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.demo-code strong {
+  font-family: var(--font-display);
+  font-size: 22px;
+  letter-spacing: 4px;
+  color: var(--gold-text);
+}
+
+.demo-code span {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Botón con aspecto de enlace (acciones secundarias dentro de un aviso) */
+.link-like {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--gold-text);
+  text-decoration: underline;
+  cursor: pointer;
+  margin-left: 0.5em;
+}

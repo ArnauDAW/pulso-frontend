@@ -1,0 +1,639 @@
+<section class="page-heading">
+  <div>
+    <h1>Finanzas</h1>
+    <p>{{ rangeText() }}</p>
+  </div>
+
+  <div class="heading-actions">
+    <button type="button" class="btn" (click)="exportCsv()"><app-icon name="download" />CSV</button>
+    <button type="button" class="btn" (click)="exportPdf()"><app-icon name="download" />PDF</button>
+  </div>
+</section>
+
+<section class="period-bar" aria-label="Periodo">
+  <select class="period-select" [ngModel]="period()" (ngModelChange)="setPeriod($event)" aria-label="Ver por">
+    <option value="week">Por semana</option>
+    <option value="month">Por mes</option>
+    <option value="quarter">Por trimestre</option>
+    <option value="year">Por año</option>
+    <option value="custom">Elegir fechas</option>
+  </select>
+
+  @if (period() === 'custom') {
+    <div class="period-dates">
+      <label>
+        <span>Desde</span>
+        <input type="date" min="2020-01-01" [value]="customFrom()" (change)="setCustomDate('from', $any($event.target).value); $any($event.target).value = customFrom()" />
+      </label>
+      <label>
+        <span>Hasta</span>
+        <input type="date" min="2020-01-01" [value]="customTo()" (change)="setCustomDate('to', $any($event.target).value); $any($event.target).value = customTo()" />
+      </label>
+    </div>
+  } @else {
+    <div class="period-nav">
+      <button type="button" class="btn btn-icon" (click)="movePeriod(-1)" [attr.aria-label]="'Anterior: ' + periodName()"><app-icon name="left" /></button>
+      <strong aria-live="polite">{{ periodTitle() }}</strong>
+      <button type="button" class="btn btn-icon" (click)="movePeriod(1)" [disabled]="!canGoForward()" [attr.aria-label]="'Siguiente: ' + periodName()"><app-icon name="right" /></button>
+    </div>
+    @if (!isCurrent()) {
+      <button type="button" class="link-button" (click)="goToCurrent()">Volver a hoy</button>
+    }
+  }
+</section>
+
+@if (historyError()) {
+  <div class="notice notice-error" role="alert">
+    No se han podido cargar las reservas antiguas: las cifras de este periodo pueden estar incompletas.
+    <button type="button" class="btn" (click)="loadHistoryIfNeeded()">Reintentar</button>
+  </div>
+} @else if (loadingHistory()) {
+  <p class="hint" role="status">Cargando las reservas antiguas…</p>
+}
+
+<details class="criteria">
+  <summary>Cómo se calcula</summary>
+  <p>
+  Los ingresos son las <strong>cuotas mensuales</strong> que se han cobrado dentro del periodo (por la fecha de cobro).
+  En PULSO no se cobra cada clase: cada socio paga su plan (Bono 4, Bono 8 o Ilimitado) y la prueba gratuita no paga.
+  Los gastos son los que registras en «Gastos»; el coste por asistencia es gastos ÷ clases hechas.
+  </p>
+</details>
+
+@if (loading() && bookings().length === 0) {
+  <div class="card empty-state"><span class="spinner"></span>Cargando reservas…</div>
+} @else {
+  <section class="stats">
+    <article class="stat">
+      <span>Ingresos</span>
+      <strong>{{ formatPrice(revenue()) }}</strong>
+      <small>{{ periodFees().length }} cuotas cobradas</small>
+    </article>
+    <article class="stat">
+      <span>Gastos</span>
+      <strong>{{ formatPrice(expensesTotal()) }}</strong>
+      <small>{{ expenses().length }} gastos registrados</small>
+    </article>
+    <article class="stat" [class.negative]="netProfit() < 0">
+      <span>Beneficio neto</span>
+      <strong>{{ formatPrice(netProfit()) }}</strong>
+      <small>Margen {{ margin() | number: '1.0-1' }} %</small>
+    </article>
+    <article class="stat">
+      <span>Cuotas al mes</span>
+      <strong>{{ formatPrice(monthlyRecurring()) }}</strong>
+      <small>{{ payingMembers() }} socios con plan de pago · media {{ formatPrice(averageFee()) }}</small>
+    </article>
+    <article class="stat" [class.negative]="(monthFees()?.pendingCount ?? 0) > 0">
+      <span>Pendientes este mes</span>
+      <strong>{{ monthFees()?.pendingCount ?? 0 }}</strong>
+      <small>{{ formatPrice((monthFees()?.expected ?? 0) - (monthFees()?.collected ?? 0)) }} por cobrar</small>
+    </article>
+    <article class="stat">
+      <span>Coste por asistencia</span>
+      <strong>{{ formatPrice(costPerAttendance()) }}</strong>
+      <small>{{ completed().length }} clases hechas · {{ cancelledCount() }} canceladas · {{ noShowCount() }} faltas</small>
+    </article>
+  </section>
+
+  <div class="segmented finance-tabs" role="group" aria-label="Apartados de finanzas">
+    <button type="button" [class.active]="tab() === 'resumen'" (click)="tab.set('resumen')">Resumen</button>
+    <button type="button" [class.active]="tab() === 'cuotas'" (click)="tab.set('cuotas')">
+      Cuotas @if ((monthFees()?.pendingCount ?? 0) > 0) { <b>{{ monthFees()?.pendingCount }}</b> }
+    </button>
+    <button type="button" [class.active]="tab() === 'gastos'" (click)="tab.set('gastos')">Gastos</button>
+    <button type="button" [class.active]="tab() === 'gestoria'" (click)="tab.set('gestoria')">Gestoría</button>
+  </div>
+
+  @if (tab() === 'resumen') {
+  <!-- EVOLUCIÓN -->
+  <section class="card">
+    @if (revenue() === 0 && expensesTotal() === 0) {
+      <div class="card-heading"><h2>Ingresos y gastos</h2></div>
+      <div class="chart-empty">Sin ingresos ni gastos en este periodo.</div>
+    } @else {
+      <app-evolucion-chart [points]="chart()" [unit]="chartUnit()" />
+    }
+  </section>
+
+  <section class="grid-2">
+    <!-- BENEFICIO Y OBJETIVO -->
+    <article class="card">
+      <div class="card-heading"><h2>Punto de equilibrio y objetivo</h2></div>
+
+      @if (breakEvenMembers(); as needed) {
+        <div class="breakdown-row">
+          <span>Socios que pagan para cubrir gastos</span>
+          <strong>{{ payingMembers() }} socios <small>{{ needed }} necesarios</small></strong>
+        </div>
+        <div class="meter"><div [style.width.%]="percentOf(payingMembers(), needed)"></div></div>
+        <p class="hint">
+          {{
+            payingMembers() >= needed
+              ? 'Gastos cubiertos: cada socio más es beneficio.'
+              : 'Faltan ' + (needed - payingMembers()) + ' socios con plan para cubrir los gastos del periodo.'
+          }}
+          Cuota media: {{ formatPrice(averageFee()) }}.
+        </p>
+      } @else {
+        <p class="hint">Sin gastos que cubrir en el periodo.</p>
+      }
+
+      @if (period() !== 'custom') {
+      <div class="goal">
+        <label class="field">
+          <span>Objetivo de ingresos por {{ periodName() }}</span>
+          <input
+            type="number"
+            min="0"
+            step="10"
+            [ngModel]="goal() || null"
+            (change)="setGoal($any($event.target).value)"
+            placeholder="Ej. 3000"
+          />
+          <small>
+            @if (goal() > 0) {
+              {{ formatPrice(revenue()) }} de {{ formatPrice(goal()) }}.
+            }
+            Se guarda en este navegador.
+          </small>
+        </label>
+        @if (goal() > 0) {
+          <div class="ring" aria-hidden="true">
+            <svg viewBox="0 0 100 100">
+              <circle class="ring-track" cx="50" cy="50" r="43" />
+              <circle class="ring-value" cx="50" cy="50" r="43" pathLength="100" [attr.stroke-dasharray]="percentOf(revenue(), goal()) + ' 100'" />
+            </svg>
+            <strong>{{ (revenue() / goal()) * 100 | number: '1.0-0' }} %</strong>
+          </div>
+        }
+      </div>
+      }
+    </article>
+
+    <!-- SOCIOS NUEVOS, RECURRENTES Y FALTAS -->
+    <article class="card">
+      <div class="card-heading"><h2>Nuevos y recurrentes</h2></div>
+      @if (clientMix().newClients + clientMix().returning > 0) {
+        <div class="split" aria-hidden="true">
+          @if (clientMix().returning) {
+            <i class="c-revenue" [style.flex-grow]="clientMix().returning"></i>
+          }
+          @if (clientMix().newClients) {
+            <i class="c-expense" [style.flex-grow]="clientMix().newClients"></i>
+          }
+        </div>
+      }
+      <div class="mini-kpis">
+        <div>
+          <span><i class="dot c-revenue"></i>Recurrentes</span>
+          <strong>{{ clientMix().returning }}</strong>
+          <small>Ya habían venido antes</small>
+        </div>
+        <div>
+          <span><i class="dot c-expense"></i>Nuevos</span>
+          <strong>{{ clientMix().newClients }}</strong>
+          <small>Primera reserva completada en el periodo</small>
+        </div>
+        <div [class.kpi-warning]="noShowStats().rate >= 10">
+          <span>No presentados</span>
+          <strong>{{ noShowStats().rate | number: '1.0-1' }} %</strong>
+          <small>{{ noShowStats().noShows }} de {{ noShowStats().total }} reservas cerradas</small>
+        </div>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="card-heading"><h2>Socios por plan</h2></div>
+      @if (planBreakdown().length === 0) {
+        <p class="hint">Cargando planes…</p>
+      } @else {
+        <ul class="bars">
+          @for (entry of planBreakdown(); track entry.plan) {
+            <li>
+              <div class="breakdown-row">
+                <span>{{ entry.label }} <small>× {{ entry.members }}</small></span>
+                <strong>{{ entry.amount ? formatPrice(entry.amount) + '/mes' : 'gratis' }}</strong>
+              </div>
+              <div class="bar-track"><i class="c-revenue" [style.width.%]="percentOf(entry.members, planBreakdown()[0].members)"></i></div>
+            </li>
+          }
+        </ul>
+      }
+    </article>
+
+    <article class="card">
+      <div class="card-heading"><h2>Gastos por categoría</h2></div>
+      @if (expenseBreakdown().length === 0) {
+        <p class="hint">Sin gastos en el periodo.</p>
+      } @else {
+        <ul class="bars">
+          @for (entry of expenseBreakdown(); track entry.name) {
+            <li>
+              <div class="breakdown-row">
+                <span>{{ entry.name }}</span>
+                <strong>{{ formatPrice(entry.amount) }} <small>{{ percentOf(entry.amount, expensesTotal()) | number: '1.0-0' }} %</small></strong>
+              </div>
+              <div class="bar-track"><i class="c-expense" [style.width.%]="percentOf(entry.amount, expenseBreakdown()[0].amount)"></i></div>
+            </li>
+          }
+        </ul>
+      }
+    </article>
+
+    <article class="card">
+      <div class="card-heading"><h2>Los que más entrenan</h2></div>
+      @if (topClients().length === 0) {
+        <p class="hint">Sin clases hechas en el periodo.</p>
+      } @else {
+        <ol class="bars">
+          @for (entry of topClients(); track $index) {
+            <li>
+              <div class="breakdown-row">
+                <span>{{ entry.name }}</span>
+                <strong>{{ entry.count }} clases</strong>
+              </div>
+              <div class="bar-track"><i class="c-revenue" [style.width.%]="percentOf(entry.count, topClients()[0].count)"></i></div>
+            </li>
+          }
+        </ol>
+      }
+    </article>
+
+    <article class="card">
+      <div class="card-heading"><h2>Formas de pago de las cuotas</h2></div>
+      <ng-container [ngTemplateOutlet]="payments" />
+    </article>
+  </section>
+
+  <!-- DÍAS Y HORAS -->
+  <section class="card heat-card">
+    <div class="card-heading">
+      <div>
+        <h2>Días y horas con más reservas</h2>
+        @if (demand().total > 0) {
+          <p>
+            Horas más pedidas:
+            @for (hour of demand().topHours; track hour.label; let last = $last) {
+              <strong>{{ hour.label }}</strong> ({{ hour.count }}){{ last ? '' : ', ' }}
+            }
+          </p>
+        }
+      </div>
+      @if (demand().total > 0) {
+        <div class="heat-scale" aria-hidden="true">
+          Menos
+          @for (level of [0, 1, 2, 3, 4, 5]; track level) {
+            <i [attr.data-level]="level"></i>
+          }
+          Más
+        </div>
+      }
+    </div>
+    @if (demand().total === 0) {
+      <p class="hint">Sin reservas en el periodo.</p>
+    } @else {
+      <table class="heat">
+        <thead>
+          <tr>
+            <td></td>
+            @for (time of demand().times; track time) {
+              <th scope="col"><span class="heat-time">{{ time }}</span></th>
+            }
+            <th scope="col">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (day of demand().weekdays; track day.name) {
+            <tr>
+              <th scope="row" [attr.aria-label]="day.name">
+                <span class="day-long">{{ day.name }}</span><span class="day-short">{{ day.name.substring(0, 3) }}</span>
+              </th>
+              @for (cell of day.cells; track $index) {
+                <td [attr.data-level]="cell.level" [title]="cell.title">{{ cell.count || '' }}</td>
+              }
+              <td class="heat-total">{{ day.count }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (demand().grouped) {
+        <p class="hint heat-note">Las reservas a otras horas cuentan en la columna más cercana.</p>
+      }
+    }
+  </section>
+  }
+
+  <ng-template #payments>
+    @if (revenue() === 0) {
+      <p class="hint">Sin cuotas cobradas en el periodo.</p>
+    } @else {
+      <div class="split" aria-hidden="true">
+        @for (entry of paymentBreakdown(); track entry.label; let i = $index) {
+          @if (entry.amount > 0) {
+            <i [class]="'pay-' + i" [style.flex-grow]="entry.amount" [title]="entry.label + ': ' + formatPrice(entry.amount)"></i>
+          }
+        }
+      </div>
+      <ul class="breakdown">
+        @for (entry of paymentBreakdown(); track entry.label; let i = $index) {
+          <li class="breakdown-row">
+            <span><i [class]="'dot pay-' + i"></i>{{ entry.label }} <small>× {{ entry.count }}</small></span>
+            <strong>{{ formatPrice(entry.amount) }} <small>{{ entry.share | number: '1.0-0' }} %</small></strong>
+          </li>
+        }
+      </ul>
+    }
+  </ng-template>
+
+  @if (tab() === 'cuotas') {
+  <!-- CUOTAS DEL MES -->
+  <section class="card fees-card">
+    <div class="card-heading">
+      <div>
+        <h2>Cuotas de {{ feeMonthLabel }}</h2>
+        @if (monthFees(); as month) {
+          <p class="hint">
+            {{ month.paidCount }} cobradas ({{ formatPrice(month.collected) }}) · {{ month.pendingCount }} pendientes
+            ({{ formatPrice(month.expected - month.collected) }})
+          </p>
+        }
+      </div>
+      <div class="fee-month-nav">
+        <button type="button" class="btn btn-sm" (click)="moveFeeMonth(-1)" aria-label="Mes anterior">‹</button>
+        <button type="button" class="btn btn-sm" (click)="moveFeeMonth(1)" [disabled]="!canMoveFeeMonthForward" aria-label="Mes siguiente">›</button>
+      </div>
+    </div>
+
+    @if (monthFees(); as month) {
+      <div class="meter"><div [style.width.%]="percentOf(month.collected, month.expected)"></div></div>
+    }
+
+    <div class="fee-tools">
+      <div class="segmented" role="group" aria-label="Filtrar cuotas">
+        <button type="button" [class.active]="feeFilter() === 'pending'" (click)="feeFilter.set('pending')">Pendientes</button>
+        <button type="button" [class.active]="feeFilter() === 'paid'" (click)="feeFilter.set('paid')">Cobradas</button>
+        <button type="button" [class.active]="feeFilter() === 'all'" (click)="feeFilter.set('all')">Todas</button>
+      </div>
+      <input type="search" placeholder="Buscar socio" aria-label="Buscar socio" [value]="feeSearch()" (input)="feeSearch.set($any($event.target).value)" />
+    </div>
+
+    @if (feeError()) {
+      <div class="notice notice-error" role="alert">{{ feeError() }}</div>
+    }
+
+    @if (loadingMonthFees() && !monthFees()) {
+      <div class="empty-state"><span class="spinner"></span></div>
+    } @else if (feeRows().length === 0) {
+      <p class="hint">{{ feeFilter() === 'pending' ? 'Todas las cuotas de este mes están cobradas.' : 'No hay socios en esta lista.' }}</p>
+    } @else {
+      <ul class="rows row-list fee-list">
+        @for (row of feeRows().slice(0, 60); track row.userId) {
+          <li>
+            <span class="row-main">
+              <strong>{{ row.name }}</strong>
+              <small>
+                {{ row.planLabel }} · {{ row.usedClasses }}{{ row.includedClasses ? ' de ' + row.includedClasses : '' }} clases este mes
+              </small>
+            </span>
+            <strong class="row-amount">{{ formatPrice(row.amount) }}</strong>
+            @if (row.fee; as fee) {
+              <span class="chip green">{{ feeMethodLabels[fee.paymentMethod] }} · {{ formatDay(fee.paidAt.substring(0, 10)) }}</span>
+              <button type="button" class="btn btn-sm btn-ghost" (click)="removeFee(fee)" [disabled]="processingFeeUser() !== null">Anular</button>
+            } @else {
+              <select
+                (change)="registerFee(row.userId, $any($event.target).value)"
+                [disabled]="processingFeeUser() !== null"
+                [attr.aria-label]="'Cobrar la cuota de ' + row.name"
+              >
+                <option value="" selected>{{ processingFeeUser() === row.userId ? 'Guardando…' : 'Cobrar…' }}</option>
+                @for (method of feeMethods; track method) {
+                  <option [value]="method">{{ feeMethodLabels[method] }}</option>
+                }
+              </select>
+            }
+          </li>
+        }
+      </ul>
+      @if (feeRows().length > 60) {
+        <p class="hint">Se muestran 60 de {{ feeRows().length }}. Usa la búsqueda para encontrar a alguien.</p>
+      }
+    }
+  </section>
+
+  <article class="card">
+    <div class="card-heading"><h2>Formas de pago de las cuotas del periodo</h2></div>
+    <ng-container [ngTemplateOutlet]="payments" />
+  </article>
+  }
+
+  @if (tab() === 'gastos') {
+  <!-- GASTOS -->
+  <section class="card">
+    <div class="card-heading">
+      <div>
+        <h2>{{ editingExpenseId === null ? 'Registrar gasto' : 'Editar gasto' }}</h2>
+      </div>
+    </div>
+
+    <form class="form-grid" (ngSubmit)="saveExpense()">
+      <label class="field wide">
+        <span>Concepto</span>
+        <input name="concept" [(ngModel)]="expenseForm.concept" maxlength="120" required placeholder="Ej. Alquiler del local" />
+      </label>
+      <label class="field">
+        <span>Categoría</span>
+        <select name="category" [(ngModel)]="expenseForm.category">
+          @for (option of categoryOptions; track option[0]) {
+            <option [ngValue]="option[0]">{{ option[1] }}</option>
+          }
+        </select>
+      </label>
+      <label class="field">
+        <span>Importe (€)</span>
+        <input name="amount" type="number" min="0.01" step="0.01" [(ngModel)]="expenseForm.amount" required />
+      </label>
+      <label class="field">
+        <span>Fecha</span>
+        <input name="expenseDate" type="date" [(ngModel)]="expenseForm.expenseDate" required />
+      </label>
+      <label class="field wide">
+        <span>Notas (opcional)</span>
+        <input name="notes" [(ngModel)]="expenseForm.notes" maxlength="500" />
+      </label>
+      <div class="form-actions">
+        @if (editingExpenseId !== null) {
+          <button type="button" class="btn" (click)="resetExpenseForm()">Cancelar</button>
+        }
+        <button type="submit" class="btn btn-primary" [disabled]="savingExpense()">
+          {{ savingExpense() ? 'Guardando…' : editingExpenseId === null ? 'Añadir gasto' : 'Guardar cambios' }}
+        </button>
+      </div>
+    </form>
+
+    @if (expensesError()) {
+      <div class="notice notice-error" role="alert">{{ expensesError() }}</div>
+    }
+    @if (expenseMessage()) {
+      <div class="notice notice-success" role="status">{{ expenseMessage() }}</div>
+    }
+
+    <h3>Gastos del periodo</h3>
+    @if (loadingExpenses() && expenses().length === 0) {
+      <div class="empty-state"><span class="spinner"></span>Cargando gastos…</div>
+    } @else if (expenses().length === 0) {
+      <p class="hint">No hay gastos registrados en este periodo.</p>
+    } @else {
+      <ul class="rows row-list">
+        @for (expense of expenses(); track expense.id) {
+          <li>
+            <span class="row-date">{{ formatDay(expense.expenseDate) }}</span>
+            <span class="row-main">
+              <strong>
+                {{ expense.concept }}
+                @if (expense.recurringExpenseId) {
+                  <span class="recurring-tag" title="Creado automáticamente por un gasto fijo">Fijo</span>
+                }
+              </strong>
+              <small>{{ categoryLabels[expense.category] }}{{ expense.notes ? ' · ' + expense.notes : '' }}</small>
+            </span>
+            <strong class="row-amount">{{ formatPrice(expense.amount) }}</strong>
+            <span class="row-actions">
+              <button type="button" class="link-button" (click)="editExpense(expense)">Editar</button>
+              <button type="button" class="link-button danger" (click)="deleteExpense(expense)">Eliminar</button>
+            </span>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <!-- GASTOS FIJOS MENSUALES -->
+  <section class="card">
+    <div class="card-heading">
+      <div>
+        <h2>{{ editingRecurringId === null ? 'Gastos que se repiten cada mes' : 'Editar gasto fijo' }}</h2>
+        <p class="hint">
+          Alquiler, cuota de autónomo, internet… Cada mes, el día indicado, el gasto se añade solo a
+          la lista de gastos. Si un mes cambia el importe, puedes editar ese gasto suelto.
+        </p>
+      </div>
+    </div>
+
+    <form class="form-grid" (ngSubmit)="saveRecurring()">
+      <label class="field wide">
+        <span>Concepto</span>
+        <input name="recConcept" [(ngModel)]="recurringForm.concept" maxlength="120" required placeholder="Ej. Alquiler del local" />
+      </label>
+      <label class="field">
+        <span>Categoría</span>
+        <select name="recCategory" [(ngModel)]="recurringForm.category">
+          @for (option of categoryOptions; track option[0]) {
+            <option [ngValue]="option[0]">{{ option[1] }}</option>
+          }
+        </select>
+      </label>
+      <label class="field">
+        <span>Importe mensual (€)</span>
+        <input name="recAmount" type="number" min="0.01" step="0.01" [(ngModel)]="recurringForm.amount" required />
+      </label>
+      <label class="field">
+        <span>Día de cargo (1–31)</span>
+        <input name="recDay" type="number" min="1" max="31" step="1" [(ngModel)]="recurringForm.dayOfMonth" required />
+      </label>
+      <label class="field">
+        <span>Desde (mes)</span>
+        <input name="recStart" type="month" [(ngModel)]="recurringForm.startMonth" />
+      </label>
+      <label class="field">
+        <span>Hasta (opcional)</span>
+        <input name="recEnd" type="month" [(ngModel)]="recurringForm.endMonth" />
+      </label>
+      <label class="field wide">
+        <span>Notas (opcional)</span>
+        <input name="recNotes" [(ngModel)]="recurringForm.notes" maxlength="500" />
+      </label>
+      <div class="form-actions">
+        @if (editingRecurringId !== null) {
+          <button type="button" class="btn" (click)="resetRecurringForm()">Cancelar</button>
+        }
+        <button type="submit" class="btn btn-primary" [disabled]="savingRecurring()">
+          {{ savingRecurring() ? 'Guardando…' : editingRecurringId === null ? 'Añadir gasto fijo' : 'Guardar cambios' }}
+        </button>
+      </div>
+    </form>
+
+    @if (recurringError()) {
+      <div class="notice notice-error" role="alert">{{ recurringError() }}</div>
+    }
+    @if (recurringMessage()) {
+      <div class="notice notice-success" role="status">{{ recurringMessage() }}</div>
+    }
+
+    @if (recurring().length === 0) {
+      <p class="hint">Todavía no hay gastos fijos.</p>
+    } @else {
+      <ul class="rows row-list">
+        @for (item of recurring(); track item.id) {
+          <li [class.row-inactive]="!item.active">
+            <span class="row-date">Día {{ item.dayOfMonth }}</span>
+            <span class="row-main">
+              <strong>{{ item.concept }}</strong>
+              <small>
+                {{ categoryLabels[item.category] }} ·
+                @if (!item.active) {
+                  Desactivado
+                } @else if (item.nextChargeDate) {
+                  Próximo cargo: {{ formatDay(item.nextChargeDate) }}
+                } @else {
+                  Finalizado
+                }
+              </small>
+            </span>
+            <strong class="row-amount">{{ formatPrice(item.amount) }}/mes</strong>
+            <span class="row-actions">
+              @if (item.active) {
+                <button type="button" class="link-button" (click)="editRecurring(item)">Editar</button>
+                <button type="button" class="link-button danger" (click)="deactivateRecurring(item)">Desactivar</button>
+              } @else {
+                <button type="button" class="link-button" (click)="reactivateRecurring(item)">Reactivar</button>
+              }
+            </span>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+  }
+
+  @if (tab() === 'gestoria') {
+  <!-- PARA LA GESTORÍA -->
+  <section class="card">
+    <div class="card-heading">
+      <div>
+        <h2>Exportar un trimestre</h2>
+        <p class="hint">
+          Excel con los ingresos del trimestre (base imponible e IVA del {{ vatPercent }}% separados) y los
+          gastos registrados. Los gastos van con el IVA incluido: la gestoría lo desglosa con las facturas.
+        </p>
+      </div>
+    </div>
+    <div class="quarter-export">
+      <label class="field">
+        <span>Trimestre</span>
+        <select [(ngModel)]="exportQuarter">
+          @for (option of quarterOptions; track option.key) {
+            <option [ngValue]="option.key">{{ option.label }}</option>
+          }
+        </select>
+      </label>
+      <button type="button" class="btn btn-primary" (click)="exportQuarterCsv()" [disabled]="exportingQuarter()">
+        {{ exportingQuarter() ? 'Preparando…' : 'Descargar Excel' }}
+      </button>
+    </div>
+    @if (quarterExportNote()) {
+      <p class="hint">{{ quarterExportNote() }}</p>
+    }
+  </section>
+  }
+}

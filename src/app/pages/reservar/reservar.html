@@ -1,0 +1,262 @@
+<section class="booking">
+  <div class="booking-inner">
+    <header class="booking-header">
+      <span class="kicker">{{ 'Reservas' | t }}</span>
+      @if (mode() === 'particular') {
+        <h1>Tu clase particular</h1>
+        <p>Una sesión solo para ti con el monitor de la actividad, el día y a la hora que elijas.</p>
+      } @else {
+        <h1>{{ 'Reserva tu plaza' | t }}</h1>
+        <p>
+          {{ 'Elige el día y apúntate a una sesión con plazas libres. Tus rutinas y entrenos están en' | t }}
+          <a routerLink="/entrenar">{{ 'Entrenar' | t }}</a>.
+        </p>
+      }
+    </header>
+
+    @if (isAdmin) {
+      <p class="notice">
+        {{ 'Estás como administrador: para reservar a un socio usa el panel de administración.' | t }}
+      </p>
+    }
+
+    @if (booked(); as booking) {
+      <div class="success" role="status">
+        <strong>{{ '¡Reserva hecha!' | t }}</strong>
+        {{ booking.className }} · {{ time(booking.startTime) }}
+        @if (booking.coach) {
+          · {{ booking.coach }}
+        }
+        <a routerLink="/panel">{{ 'Ver mis reservas' | t }}</a>
+        <button type="button" class="link-like" (click)="addToCalendar(booking)">{{ 'Añadir al calendario' | t }}</button>
+      </div>
+    }
+
+    <!-- MODO: clases del horario o clase particular a la carta -->
+    <div class="mode-switch" role="tablist" aria-label="Qué quieres reservar">
+      <button type="button" role="tab" [class.active]="mode() === 'clases'" [attr.aria-selected]="mode() === 'clases'" (click)="setMode('clases')">
+        <strong>Clases del horario</strong><small>En grupo o sesiones ya programadas</small>
+      </button>
+      <button type="button" role="tab" [class.active]="mode() === 'particular'" [attr.aria-selected]="mode() === 'particular'" (click)="setMode('particular')">
+        <strong>Clase particular</strong><small>Tú eliges actividad, día y hora</small>
+      </button>
+    </div>
+
+    <!-- DÍAS -->
+    <div class="days" role="tablist" [attr.aria-label]="'Día' | t">
+      @for (day of days(); track day.key) {
+        <button
+          type="button"
+          role="tab"
+          class="day"
+          [class.active]="selectedDay() === day.key"
+          [class.empty]="mode() === 'clases' && day.sessions === 0"
+          [attr.aria-selected]="selectedDay() === day.key"
+          (click)="selectDay(day.key)"
+        >
+          <span class="day-name">{{ day.weekday | t }}</span>
+          <strong>{{ day.day }}</strong>
+          <span class="day-month">{{ day.month }}</span>
+        </button>
+      }
+    </div>
+
+    <!-- CLASE PARTICULAR: actividad, día y hora a elección del socio -->
+    @if (mode() === 'particular') {
+      <section class="private" aria-labelledby="private-title">
+        <h2 id="private-title">Clase particular a tu medida</h2>
+        <p class="private-lead">Elige la actividad, el día y la hora que te vengan bien. Solo salen las horas en que el gimnasio abre y el monitor está libre.</p>
+
+        <h3 class="private-step"><span>1</span> Actividad</h3>
+        @if (privateActivities().length === 0) {
+          <p class="muted">Cargando actividades…</p>
+        }
+        <div class="activity-grid">
+          @for (activity of privateActivities(); track activity.classId) {
+            <button type="button" class="activity" [class.active]="privateClass()?.classId === activity.classId" (click)="pickActivity(activity)">
+              <strong>{{ activity.className }}</strong>
+              <small>{{ activity.durationMinutes }} min · con {{ activity.coaches.join(' o ') }}</small>
+            </button>
+          }
+        </div>
+
+        @if (privateClass(); as activity) {
+          <h3 class="private-step"><span>2</span> Hora libre <small class="capitalize">· {{ longDate(selectedDay() + 'T12:00:00') }}</small></h3>
+          @if (loadingTimes()) {
+            <p class="muted">Buscando huecos…</p>
+          } @else {
+            <div class="time-grid">
+              @for (slot of privateTimes(); track slot.time) {
+                <button type="button" class="time" (click)="askPrivate(slot)">
+                  <strong>{{ slot.time.slice(0, 5) }}</strong>
+                  <small>{{ slot.coach }}</small>
+                </button>
+              } @empty {
+                <p class="muted">Ese día no quedan horas libres para {{ activity.className }}. Prueba otro día.</p>
+              }
+            </div>
+          }
+        }
+      </section>
+    } @else {
+    <!-- FILTROS -->
+    <div class="filter-bar">
+      <div class="segmented" role="group" aria-label="Franja horaria">
+        @for (item of bands; track item.key) {
+          <button type="button" [class.active]="band() === item.key" (click)="band.set(item.key)">{{ item.label }}</button>
+        }
+      </div>
+      <label class="toggle">
+        <input type="checkbox" [checked]="onlyFree()" (change)="onlyFree.set($any($event.target).checked)" />
+        Solo con plazas
+      </label>
+      @if (hasExtraFilters()) {
+        <button type="button" class="link-like" (click)="clearFilters()">Quitar filtros</button>
+      }
+    </div>
+
+    @if (formats().length > 1) {
+      <div class="filters formats" role="group" aria-label="Formato">
+        <button type="button" [class.active]="format() === 'ALL'" (click)="format.set('ALL'); category.set('ALL')">Todo</button>
+        @for (item of formats(); track item) {
+          <button type="button" [class.active]="format() === item" (click)="format.set(item); category.set('ALL')">{{ formatLabels[item] }}</button>
+        }
+      </div>
+    }
+
+    @if (categories().length > 1) {
+      <div class="filters" role="group" [attr.aria-label]="'Tipo de clase' | t">
+        <button type="button" [class.active]="category() === 'ALL'" (click)="category.set('ALL')">{{ 'Todas' | t }}</button>
+        @for (item of categories(); track item) {
+          <button type="button" [class.active]="category() === item" (click)="category.set(item)">{{ item }}</button>
+        }
+      </div>
+    }
+
+    <!-- SESIONES -->
+    @if (loading()) {
+      <p class="muted">{{ 'Cargando sesiones…' | t }}</p>
+    } @else if (loadError()) {
+      <p class="error">{{ loadError() | t }} <button type="button" class="link" (click)="load()">{{ 'Reintentar' | t }}</button></p>
+    } @else {
+      <ul class="sessions">
+        @for (session of daySessions(); track session.slotId + session.startTime) {
+          <li class="session" [class.highlight]="highlightClass() === session.classId" [class.full]="session.free === 0 || session.suspended">
+            <time class="session-time">
+              <strong>{{ time(session.startTime) }}</strong>
+              <span>{{ time(session.endTime) }}</span>
+            </time>
+
+            <div class="session-info">
+              <span class="session-category">
+                {{ session.category }}
+                @if (session.format && session.format !== 'GRUPAL') {
+                  <span class="format-badge" [attr.data-format]="session.format">{{ session.format === 'PERSONAL' ? 'Personal' : 'Grupo reducido' }}</span>
+                }
+              </span>
+              <h2>{{ session.className }}</h2>
+              <p>{{ session.coach }} · {{ session.room }} · {{ session.level }}</p>
+              <span class="dots" [attr.aria-label]="'Intensidad' | t">
+                @for (on of intensityDots(session.intensity); track $index) {
+                  <span [class.on]="on"></span>
+                }
+              </span>
+            </div>
+
+            <div class="session-capacity">
+              <div class="bar" aria-hidden="true"><span [style.width.%]="occupancy(session)"></span></div>
+              <span>
+                @if (session.suspended) {
+                  {{ 'Suspendida' | t }}
+                } @else if (session.free === 0) {
+                  {{ session.format === 'PERSONAL' ? 'Ocupada' : ('Completa' | t) }}
+                } @else {
+                  {{ capacityText(session) }}
+                }
+              </span>
+            </div>
+
+            <div class="session-action">
+              @if (isBooked(session)) {
+                <span class="badge">{{ 'Reservada' | t }}</span>
+              } @else if (!isAdmin) {
+                <button
+                  type="button"
+                  class="button button-ink"
+                  [disabled]="session.free === 0 || session.suspended"
+                  (click)="ask(session)"
+                >
+                  {{ session.format === 'PERSONAL' ? 'Reservar sesión' : ('Reservar' | t) }}
+                </button>
+              }
+            </div>
+          </li>
+        } @empty {
+          <li class="muted">
+            {{ 'No quedan sesiones este día con esos filtros.' | t }}
+            @if (hasExtraFilters()) {
+              <button type="button" class="link-like" (click)="clearFilters()">Quitar filtros</button>
+            }
+          </li>
+        }
+      </ul>
+    }
+    }
+  </div>
+</section>
+
+<!-- CONFIRMACIÓN DE CLASE PARTICULAR -->
+@if (privateConfirm(); as slot) {
+  <div class="confirm-backdrop" (click)="privateConfirm.set(null)"></div>
+  <div class="confirm" role="dialog" aria-modal="true" aria-labelledby="private-confirm-title">
+    <h2 id="private-confirm-title">¿Reservar esta clase particular?</h2>
+    <p>
+      <strong>{{ privateClass()?.className }} · 1 a 1</strong><br />
+      <span class="capitalize">{{ longDate(selectedDay() + 'T12:00:00') }}</span> · {{ slot.time.slice(0, 5) }} ({{ privateClass()?.durationMinutes }} min)<br />
+      Con {{ slot.coach }}
+    </p>
+    <label class="private-note">
+      <span>¿Algo que deba saber el monitor? (opcional)</span>
+      <textarea rows="2" maxlength="500" placeholder="Objetivo, lesiones, nivel…" [value]="privateNote()" (input)="privateNote.set($any($event.target).value)"></textarea>
+    </label>
+    @if (planLine()) {
+      <p class="plan-line" [class.warn]="noClassesLeft()">{{ planLine() }}</p>
+    }
+    <p class="cancel-rule">Puedes cancelar gratis hasta {{ lateCancelHours }} horas antes; después, la clase cuenta en tu plan.</p>
+    @if (bookingError()) {
+      <p class="error" role="alert">{{ bookingError() }}</p>
+    }
+    <div class="confirm-actions">
+      <button type="button" class="button button-outline" (click)="privateConfirm.set(null)">{{ 'Cancelar' | t }}</button>
+      <button type="button" class="button button-gold" [disabled]="saving() || noClassesLeft()" (click)="confirmPrivate()">
+        {{ (saving() ? 'Reservando…' : 'Confirmar reserva') | t }}
+      </button>
+    </div>
+  </div>
+}
+
+<!-- CONFIRMACIÓN -->
+@if (confirming(); as session) {
+  <div class="confirm-backdrop" (click)="confirming.set(null)"></div>
+  <div class="confirm" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <h2 id="confirm-title">{{ session.format === 'PERSONAL' ? '¿Reservar esta sesión personal?' : ('¿Reservar esta clase?' | t) }}</h2>
+    <p>
+      <strong>{{ session.className }}</strong><br />
+      <span class="capitalize">{{ longDate(session.startTime) }}</span> · {{ time(session.startTime) }}–{{ time(session.endTime) }}<br />
+      {{ session.coach }} · {{ session.room }}
+    </p>
+    @if (planLine()) {
+      <p class="plan-line" [class.warn]="noClassesLeft()">{{ planLine() }}</p>
+    }
+    <p class="cancel-rule">Puedes cancelar gratis hasta {{ lateCancelHours }} horas antes; después, la clase cuenta en tu plan.</p>
+    @if (bookingError()) {
+      <p class="error" role="alert">{{ bookingError() | t }}</p>
+    }
+    <div class="confirm-actions">
+      <button type="button" class="button button-outline" (click)="confirming.set(null)">{{ 'Cancelar' | t }}</button>
+      <button type="button" class="button button-gold" [disabled]="saving() || noClassesLeft()" (click)="confirm()">
+        {{ (saving() ? 'Reservando…' : 'Confirmar reserva') | t }}
+      </button>
+    </div>
+  </div>
+}

@@ -1,0 +1,166 @@
+<section class="page-heading">
+  <div>
+    <h1>Sesiones</h1>
+    <p>El horario semanal de clases: de aquí salen las sesiones que reservan los socios cada semana.</p>
+  </div>
+  <div class="heading-actions">
+    <button type="button" class="btn btn-refresh" (click)="load()" [disabled]="loading()"><app-icon name="refresh" /><span>Actualizar</span></button>
+    <button type="button" class="btn btn-primary" (click)="newSlot()"><app-icon name="plus" />Nueva sesión</button>
+  </div>
+</section>
+
+@if (error() && !showForm()) {
+  <div class="notice notice-error" role="alert">{{ error() }}</div>
+}
+@if (message()) {
+  <div class="notice notice-success" role="status">{{ message() }}</div>
+}
+
+@if (loading()) {
+  <div class="card empty-state"><span class="spinner"></span>Cargando horario de clases…</div>
+} @else {
+  <div class="stats">
+    <div class="stat"><span>Sesiones por semana</span><strong>{{ slots().length }}</strong></div>
+    <div class="stat"><span>Plazas por semana</span><strong>{{ totalCapacity() }}</strong></div>
+    <div class="stat"><span>Monitores</span><strong>{{ coaches().length }}</strong></div>
+    <div class="stat"><span>Salas</span><strong>{{ rooms().length }}</strong></div>
+    @if (averageOccupancy() !== null) {
+      <div class="stat"><span>Ocupación (4 sem.)</span><strong>{{ averageOccupancy() }} %</strong></div>
+    }
+  </div>
+
+  @if (fullSlots().length) {
+    <p class="notice">
+      <strong>{{ fullSlots().length === 1 ? 'Una sesión se llena' : fullSlots().length + ' sesiones se llenan' }} casi siempre</strong>
+      (≥ 90 % de media):
+      @for (slot of fullSlots(); track slot.id; let last = $last) {
+        {{ slot.className }} ({{ dayShort(slot.dayOfWeek) }} {{ slot.startTime.slice(0, 5) }}){{ last ? '.' : ', ' }}
+      }
+      Puede valer la pena abrir otra igual o ampliar el aforo.
+    </p>
+  }
+
+  <section class="card coaches" aria-labelledby="coaches-title">
+    <h2 id="coaches-title">Monitores</h2>
+    <p class="hint">Sesiones y horas a la semana, y ocupación media y faltas de sus sesiones en las últimas 4 semanas.</p>
+    <div class="coach-table-wrap">
+      <table class="coach-table">
+        <thead>
+          <tr><th scope="col">Monitor</th><th scope="col">Clases</th><th scope="col" class="num">Sesiones</th><th scope="col" class="num">Horas</th><th scope="col" class="num">Ocupación</th><th scope="col" class="num">Faltas</th></tr>
+        </thead>
+        <tbody>
+          @for (c of coachStats(); track c.coach) {
+            <tr>
+              <th scope="row">{{ c.coach }}</th>
+              <td class="muted">{{ c.classes.join(', ') }}</td>
+              <td class="num">{{ c.sessions }}</td>
+              <td class="num">{{ c.hours }} h</td>
+              <td class="num">
+                @if (c.occupancy !== null) {
+                  <span class="occ" [attr.data-tone]="occupancyTone(c.occupancy)">{{ c.occupancy }} %</span>
+                } @else { — }
+              </td>
+              <td class="num">{{ c.noShowRate === null ? '—' : c.noShowRate + ' %' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="week-grid">
+    @for (day of byDay(); track day.dayOfWeek) {
+      <section class="card day-card">
+        <div class="day-head">
+          <h2>{{ day.name }}</h2>
+          <button type="button" class="link-button" (click)="newSlot(day.dayOfWeek)">+ Añadir</button>
+        </div>
+        <ul class="slot-list">
+          @for (slot of day.slots; track slot.id) {
+            <li>
+              <button type="button" class="slot" (click)="edit(slot)">
+                <span class="slot-time num">{{ slot.startTime.slice(0, 5) }}</span>
+                <strong>{{ slot.className }}</strong>
+                <small>{{ slot.coach }} · {{ slot.room }} · {{ slot.format === 'PERSONAL' ? (slot.capacity === 1 ? '1 a 1' : 'en pareja') : slot.capacity + ' plazas' }}</small>
+                @if (occupancyPercent(slot.id); as pct) {
+                  <span class="occ" [attr.data-tone]="occupancyTone(pct)" [title]="'Ocupación media de las últimas 4 semanas'">
+                    <span class="occ-bar"><span [style.width.%]="pct"></span></span>{{ pct }} %
+                  </span>
+                }
+              </button>
+              <button type="button" class="slot-remove" (click)="remove(slot)" [attr.aria-label]="'Quitar ' + slot.className">✕</button>
+            </li>
+          } @empty {
+            <li class="hint">Sin clases</li>
+          }
+        </ul>
+      </section>
+    }
+  </div>
+}
+
+@if (showForm()) {
+  <div class="form-backdrop" (click)="showForm.set(false)"></div>
+  <section class="card slot-form" role="dialog" aria-modal="true" aria-labelledby="slot-form-title">
+    <h2 id="slot-form-title">{{ editingId === null ? 'Nueva sesión' : 'Editar sesión' }}</h2>
+    @if (error()) {
+      <div class="notice notice-error" role="alert">{{ error() }}</div>
+    }
+    <form (ngSubmit)="save()">
+      <div class="form-grid">
+        <label class="field wide">
+          <span>Clase</span>
+          <select name="classId" [(ngModel)]="form.classId" (ngModelChange)="onClassChange()" required>
+            <option [ngValue]="null" disabled>Elige una clase…</option>
+            @for (item of classes(); track item.id) {
+              <option [ngValue]="item.id">{{ item.name }} ({{ item.durationMinutes }} min){{ item.format && item.format !== 'GRUPAL' ? ' · ' + item.formatLabel : '' }}</option>
+            }
+          </select>
+        </label>
+        <label class="field">
+          <span>Día</span>
+          <select name="dayOfWeek" [(ngModel)]="form.dayOfWeek">
+            @for (name of dayNames; track name; let i = $index) {
+              <option [ngValue]="i + 1">{{ name }}</option>
+            }
+          </select>
+        </label>
+        <label class="field">
+          <span>Hora de inicio</span>
+          <input type="time" name="startTime" [(ngModel)]="form.startTime" required />
+        </label>
+        <label class="field">
+          <span>Monitor</span>
+          <input name="coach" [(ngModel)]="form.coach" maxlength="60" list="coach-list" required />
+          <datalist id="coach-list">
+            @for (coach of coaches(); track coach) {
+              <option [value]="coach"></option>
+            }
+          </datalist>
+        </label>
+        <label class="field">
+          <span>Sala</span>
+          <input name="room" [(ngModel)]="form.room" maxlength="40" list="room-list" required />
+          <datalist id="room-list">
+            @for (room of rooms(); track room) {
+              <option [value]="room"></option>
+            }
+          </datalist>
+        </label>
+        <label class="field">
+          <span>{{ selectedFormat() === 'PERSONAL' ? 'Personas' : 'Aforo' }}</span>
+          <input type="number" name="capacity" min="1" [max]="maxCapacity()" [(ngModel)]="form.capacity" required />
+          @if (selectedFormat() !== 'GRUPAL') {
+            <small class="hint">{{ formatLabels[selectedFormat()] }}: máximo {{ maxCapacity() }} por sesión.</small>
+          }
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" (click)="showForm.set(false)">Cancelar</button>
+        <button type="submit" class="btn btn-primary" [disabled]="saving()">
+          {{ saving() ? 'Guardando…' : editingId === null ? 'Añadir al horario' : 'Guardar cambios' }}
+        </button>
+      </div>
+    </form>
+  </section>
+}

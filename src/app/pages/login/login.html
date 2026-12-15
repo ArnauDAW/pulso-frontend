@@ -1,0 +1,97 @@
+<section class="login-page">
+  <!-- VOLVER AL INICIO -->
+  <a class="back-home" routerLink="/" [attr.aria-label]="'Volver al inicio' | t" [attr.title]="'Volver al inicio' | t">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M19 12H5"></path>
+      <path d="m12 19-7-7 7-7"></path>
+    </svg>
+    <span>{{ 'Volver al inicio' | t }}</span>
+  </a>
+
+  <div class="login-container">
+    <!-- ENCABEZADO -->
+    <div class="login-heading">
+      <span class="eyebrow">{{ 'BIENVENIDO DE NUEVO' | t }}</span>
+      <h1>{{ 'Tu próximo entreno' | t }}<br />{{ 'empieza aquí.' | t }}</h1>
+      <p>{{ 'Accede a tu cuenta para reservar clases, apuntar tus entrenos y ver tus recomendaciones.' | t }}</p>
+    </div>
+
+    <!-- FORMULARIO -->
+    <form class="login-form" (ngSubmit)="onSubmit()" #loginForm="ngForm">
+      <div class="form-field">
+        <label for="email">{{ 'Correo electrónico' | t }}</label>
+        <input
+          id="email"
+          type="email"
+          name="email"
+          [(ngModel)]="email"
+          placeholder="tu@correo.com"
+          autocomplete="email"
+          required
+        />
+      </div>
+
+      <div class="form-field">
+        <label for="password">{{ 'Contraseña' | t }}</label>
+
+        <div class="password-wrapper">
+          <input
+            id="password"
+            [type]="showPassword ? 'text' : 'password'"
+            name="password"
+            [(ngModel)]="password"
+            [placeholder]="'Introduce tu contraseña' | t"
+            autocomplete="current-password"
+            required
+          />
+
+          <button
+            class="password-toggle"
+            type="button"
+            (click)="showPassword = !showPassword"
+            [attr.aria-label]="(showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña') | t"
+          >
+            {{ (showPassword ? 'Ocultar' : 'Mostrar') | t }}
+          </button>
+        </div>
+      </div>
+
+      <!-- MENSAJE DE ERROR -->
+      @if (errorMessage) {
+        <p class="login-error" role="alert">
+          {{ errorMessage | t }}
+        </p>
+      }
+
+      <!-- ACCESO -->
+      <button class="login-button" type="submit" [disabled]="loginForm.invalid || loading">
+        {{ (loading ? 'Iniciando sesión...' : 'Iniciar sesión') | t }}
+
+        @if (!loading) {
+          <span aria-hidden="true">→</span>
+        }
+      </button>
+
+      <!-- REGISTRO -->
+      <p class="register-link">
+        {{ '¿Todavía no tienes cuenta?' | t }}
+        <a routerLink="/registro">{{ 'Crear una cuenta' | t }}</a>
+      </p>
+
+      <p class="register-link">
+        {{ '¿Te dimos de alta en recepción?' | t }}
+        <a routerLink="/activar-cuenta">{{ 'Activa tu cuenta' | t }}</a>
+      </p>
+
+      <p class="register-link">
+        <a routerLink="/activar-cuenta" [queryParams]="{ modo: 'recuperar' }">{{ '¿Has olvidado la contraseña?' | t }}</a>
+      </p>
+    </form>
+
+    <!-- FIRMA DE MARCA -->
+    <div class="login-footer">
+      <span>PULSO</span>
+      <p>{{ 'Entrena con sentido.' | t }}</p>
+    </div>
+  </div>
+</section>

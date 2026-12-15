@@ -1,0 +1,172 @@
+<section class="log">
+  <div class="log-inner">
+    @if (loading()) {
+      <p class="muted">{{ 'Preparando tu entreno…' | t }}</p>
+    } @else if (summary(); as w) {
+      <!-- RESUMEN -->
+      <div class="summary">
+        <span class="big">💪</span>
+        <h1>{{ '¡Entreno guardado!' | t }}</h1>
+        <p class="muted">{{ w.name }}</p>
+        <div class="summary-kpis">
+          <div><strong>{{ w.durationMinutes }}</strong><span>{{ 'minutos' | t }}</span></div>
+          <div><strong>{{ w.totalSets }}</strong><span>{{ 'series' | t }}</span></div>
+          <div><strong>{{ kg(w.volumeKg) }}</strong><span>{{ 'volumen' | t }}</span></div>
+        </div>
+        @if (w.records.length > 0) {
+          <div class="records">
+            <strong>🏆 {{ (w.records.length === 1 ? 'Nuevo récord' : 'Nuevos récords') | t }}</strong>
+            <span>{{ w.records.join(' · ') }}</span>
+          </div>
+        }
+        @if (w.muscles.length) {
+          <div class="summary-body">
+            <h2>{{ 'Músculos trabajados' | t }}</h2>
+            <app-body-map [muscles]="w.muscles" />
+          </div>
+        }
+        <ul class="summary-list">
+          @for (x of w.exercises; track x.exerciseId) {
+            <li><span>{{ x.name }}</span><b>{{ x.sets.length }} {{ (x.sets.length === 1 ? 'serie' : 'series') | t }} · {{ 'mejor' | t }} {{ x.bestSet }}</b></li>
+          }
+        </ul>
+        <div class="summary-actions">
+          <a routerLink="/entrenar" [queryParams]="{ tab: 'historial' }" class="button button-outline">{{ 'Ver historial' | t }}</a>
+          <a routerLink="/entrenar" [queryParams]="{ tab: 'recomendado' }" class="button button-gold">{{ '¿Qué cambio ahora?' | t }}</a>
+        </div>
+      </div>
+    } @else if (draft(); as d) {
+      <!-- CABECERA FIJA -->
+      <header class="bar">
+        <div>
+          <input class="title" [(ngModel)]="d.name" (ngModelChange)="persist()" maxlength="80" aria-label="Nombre del entreno" />
+          <span class="muted">⏱ {{ elapsed() }} · {{ progress().done }}/{{ progress().total }} {{ 'series' | t }} · {{ kg(progress().volume) }}</span>
+        </div>
+        <div class="bar-actions">
+          <button type="button" class="button button-outline small" (click)="showMuscles.set(!showMuscles())" [attr.aria-expanded]="showMuscles()">
+            {{ (showMuscles() ? 'Ocultar músculos' : 'Músculos') | t }}
+          </button>
+          <button type="button" class="button button-gold" [disabled]="saving()" (click)="finish()">{{ (saving() ? 'Guardando…' : 'Terminar') | t }}</button>
+        </div>
+      </header>
+
+      @if (showMuscles()) {
+        <div class="live-muscles">
+          @if (liveMuscles().length) {
+            <app-body-map [muscles]="liveMuscles()" [compact]="true" />
+          } @else {
+            <p class="muted">{{ 'Marca series para ver qué músculos vas trabajando.' | t }}</p>
+          }
+        </div>
+      }
+
+      @if (restEnd() !== null) {
+        <div class="rest" role="timer">
+          <span>{{ 'Descanso' | t }}</span>
+          <strong>{{ timeLabel(restLeft()) }}</strong>
+          <div class="rest-bar"><i [style.width.%]="(restLeft() / restTotal()) * 100"></i></div>
+          <button type="button" (click)="addRest(15)">+15 s</button>
+          <button type="button" (click)="restEnd.set(null)">{{ 'Saltar' | t }}</button>
+        </div>
+      }
+
+      @if (error()) {
+        <p class="error" role="alert">{{ error() | t }}</p>
+      }
+
+      @for (item of d.items; track item; let i = $index) {
+        <article class="exercise">
+          <div class="ex-head">
+            <div>
+              <h2>{{ ex(item.exerciseId)?.name }}</h2>
+              <span class="muted">
+                {{ ex(item.exerciseId)?.muscleLabel }} · {{ isCardio(item) ? ('minutos' | t) : ('reps' | t) }} {{ item.repsMin === item.repsMax ? item.repsMin : item.repsMin + '–' + item.repsMax }}
+                @if (item.restSeconds > 0) { · {{ 'descanso' | t }} {{ timeLabel(item.restSeconds) }} }
+              </span>
+            </div>
+            <button type="button" class="icon-btn" (click)="removeExercise(item)" aria-label="Quitar ejercicio">✕</button>
+          </div>
+
+          <div class="sets">
+            <div class="set head">
+              <span>#</span>
+              <span>{{ 'Anterior' | t }}</span>
+              @if (usesWeight(item)) {
+                <span>kg</span>
+              } @else {
+                <span></span>
+              }
+              <span>{{ (isCardio(item) ? 'Min' : 'Reps') | t }}</span>
+              <span>✓</span>
+            </div>
+            @for (set of item.sets; track $index; let j = $index) {
+              <div class="set" [class.done]="set.done">
+                <span class="n" [class.pr]="isPr(item, j)" [attr.title]="isPr(item, j) ? 'Nuevo récord' : null">{{ isPr(item, j) ? '🏆' : j + 1 }}</span>
+                <span class="prev">{{ previous(item, j) }}</span>
+                @if (usesWeight(item)) {
+                  <input type="number" inputmode="decimal" min="0" max="999" step="0.5" [(ngModel)]="set.weight" (ngModelChange)="persist()" [disabled]="set.done" aria-label="Peso" />
+                } @else {
+                  <span></span>
+                }
+                <input type="number" inputmode="numeric" min="0" max="200" [placeholder]="repsHint(item, j)" [(ngModel)]="set.reps" (ngModelChange)="persist()" [disabled]="set.done" aria-label="Repeticiones" />
+                <button type="button" class="check" [class.on]="set.done" (click)="toggleDone(item, j)" [attr.aria-label]="set.done ? 'Desmarcar serie' : 'Marcar serie hecha'">✓</button>
+                @if (!set.done && item.sets.length > 1) {
+                  <button type="button" class="del" (click)="removeSet(item, j)" aria-label="Quitar serie">−</button>
+                }
+              </div>
+            }
+          </div>
+          @if (plates(item); as p) {
+            <div class="plates" [attr.aria-label]="'Discos por lado para ' + num(p.weight) + ' kg'">
+              <span class="plates-label">{{ 'Por lado' | t }} ({{ num(p.weight) }} kg)</span>
+              <span class="bar"></span>
+              @for (pl of p.plates; track $index) {
+                <span class="plate" [attr.data-kg]="pl" [style.height.px]="18 + pl * 1.4">{{ num(pl) }}</span>
+              }
+              @if (p.rest > 0) {
+                <span class="plates-rest">{{ 'sobran' | t }} {{ num(p.rest) }} kg</span>
+              }
+            </div>
+          }
+          <button type="button" class="add-set" (click)="addSet(item)">+ {{ 'Añadir serie' | t }}</button>
+        </article>
+      } @empty {
+        <div class="empty">{{ 'Entreno libre: añade los ejercicios que vayas haciendo.' | t }}</div>
+      }
+
+      @if (picking()) {
+        <div class="picker">
+          <div class="picker-head">
+            <input [(ngModel)]="pickQuery" (ngModelChange)="pickText.set($event)" placeholder="Buscar ejercicio…" aria-label="Buscar ejercicio" />
+            <button type="button" class="link" (click)="picking.set(false)">{{ 'Cerrar' | t }}</button>
+          </div>
+          <ul>
+            @for (e of pickList(); track e.id) {
+              <li><button type="button" (click)="addExercise(e)"><strong>{{ e.name }}</strong><small>{{ e.muscleLabel }} · {{ e.equipmentLabel }}</small></button></li>
+            }
+          </ul>
+        </div>
+      } @else {
+        <button type="button" class="button button-outline add-ex" (click)="picking.set(true)">+ {{ 'Añadir ejercicio' | t }}</button>
+      }
+
+      <label class="notes">
+        <span>{{ 'Notas' | t }}</span>
+        <textarea rows="2" maxlength="300" [(ngModel)]="d.notes" (ngModelChange)="persist()" placeholder="¿Cómo te has sentido?"></textarea>
+      </label>
+
+      <div class="bottom">
+        <button type="button" class="link danger" (click)="discard()">{{ 'Descartar entreno' | t }}</button>
+        <button type="button" class="button button-gold" [disabled]="saving()" (click)="finish()">{{ 'Terminar y guardar' | t }}</button>
+      </div>
+    } @else {
+      <p class="error">{{ error() | t }}</p>
+      <a routerLink="/entrenar" class="link">← {{ 'Volver a mis rutinas' | t }}</a>
+    }
+  </div>
+</section>
+
+@if (prToast(); as text) {
+  <div class="pr-toast" role="status"><strong>🏆 {{ '¡Nuevo récord!' | t }}</strong><span>{{ text }}</span></div>
+}
+<app-dialog-host />

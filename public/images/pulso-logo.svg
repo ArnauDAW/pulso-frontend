@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 211">
+  <!-- Logo de PULSO: línea de pulso sobre el nombre. Se usa como máscara (solo cuenta la forma). -->
+  <path d="M8 62 H120 L142 18 L170 104 L196 40 L214 62 H392" fill="none" stroke="#000" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="200" y="196" text-anchor="middle" font-family="'Arial Black', 'Helvetica Neue', Arial, sans-serif" font-weight="900" font-size="104" letter-spacing="2" fill="#000">PULSO</text>
+</svg>

@@ -1,0 +1,585 @@
+<div class="pui client">
+  <header class="client-bar">
+    <a routerLink="/" class="client-logo" [attr.aria-label]="'Volver a la página de inicio' | t"><app-brand /></a>
+
+    <nav class="client-nav" [attr.aria-label]="'Navegación del panel' | t">
+      @for (tab of tabs; track tab.id) {
+        <button
+          type="button"
+          [class.active]="isTabActive(tab.id)"
+          [attr.aria-current]="isTabActive(tab.id) ? 'page' : null"
+          (click)="navigateSection(tab.id)"
+        >
+          {{ tab.label | t }}
+        </button>
+      }
+    </nav>
+
+    <div class="client-bar-actions">
+      <a routerLink="/entrenar" class="btn btn-ghost client-book">
+        <app-icon name="dumbbell" />{{ 'Entrenar' | t }}
+      </a>
+      <a routerLink="/reservar" class="btn btn-primary client-book">
+        <app-icon name="plus" />{{ 'Reservar clase' | t }}
+      </a>
+      <button type="button" class="btn btn-ghost btn-icon" (click)="logout()" [attr.aria-label]="'Cerrar sesión' | t" [attr.title]="'Cerrar sesión' | t">
+        <app-icon name="logout" />
+      </button>
+    </div>
+  </header>
+
+  <main class="client-main">
+    @if (successMessage) {
+      <div class="notice notice-success" role="status">{{ successMessage | t }}</div>
+    }
+
+    @if (errorMessage) {
+      <div class="notice notice-error" role="alert">
+        {{ errorMessage | t }}
+        <button type="button" class="btn btn-sm" (click)="refresh()" [disabled]="refreshing">
+          {{ 'Reintentar' | t }}
+        </button>
+      </div>
+    }
+
+    <!-- RESUMEN -->
+    @if (activeSection === 'resumen') {
+      <div class="page-heading">
+        <div>
+          <h1>{{ 'Hola, {name}' | t: { name: userName } }}</h1>
+          <p>{{ 'Tus próximas clases y lo que ya has entrenado en PULSO.' | t }}</p>
+        </div>
+        <ng-container [ngTemplateOutlet]="refreshButton" />
+      </div>
+
+      <div class="client-summary">
+        @if (loading) {
+          <div class="card empty-state">
+            <span class="spinner"></span>
+            <p>{{ 'Cargando tus reservas...' | t }}</p>
+          </div>
+        } @else if (nextBooking; as booking) {
+          <article class="next-visit">
+            <div class="next-visit-top">
+              <span>{{ 'Próxima clase' | t }}</span>
+              <strong>{{ daysUntil(booking.startTime) }}</strong>
+            </div>
+
+            <p class="next-visit-time">{{ booking.startTime | ldate: 'HH:mm' }}</p>
+            <p class="next-visit-date">{{ booking.startTime | ldate: "EEEE, d 'de' MMMM" }}</p>
+
+            <div class="next-visit-class">
+              <strong>{{ booking.className }}</strong>
+              @if (booking.coach) {
+                <span>{{ booking.coach }} · {{ booking.privateSession ? 'Clase particular' : booking.room }}</span>
+              }
+            </div>
+            @if (booking.notes) {
+              <p class="next-visit-notes">{{ booking.notes }}</p>
+            }
+
+            <div class="next-visit-actions">
+              @if (canCancel(booking) && !booking.privateSession) {
+                <button type="button" class="btn btn-gold" (click)="reschedulingBooking = booking" [disabled]="cancellingId !== null">
+                  {{ 'Cambiar de sesión' | t }}
+                </button>
+              }
+              @if (canCancel(booking)) {
+                <button type="button" class="btn" (click)="cancelBooking(booking)" [disabled]="cancellingId !== null">
+                  {{ (cancellingId === booking.id ? 'Cancelando...' : 'Cancelar reserva') | t }}
+                </button>
+              }
+              <button type="button" class="btn" (click)="addToCalendar(booking)" title="Descarga un .ics para Google Calendar, Outlook o el móvil">
+                <app-icon name="calendar" />{{ 'Al calendario' | t }}
+              </button>
+            </div>
+          </article>
+        } @else {
+          <article class="next-visit next-visit-empty">
+            <p class="next-visit-date">{{ 'No tienes clases reservadas' | t }}</p>
+            <p>{{ 'Mira el horario y apúntate a una clase, o entrena por tu cuenta con tus rutinas.' | t }}</p>
+            <div class="next-visit-actions">
+              <a routerLink="/reservar" class="btn btn-gold">{{ 'Ver horario' | t }}</a>
+              <a routerLink="/entrenar" class="btn btn-ghost">{{ 'Mis rutinas' | t }}</a>
+              <a routerLink="/reservar" [queryParams]="{ modo: 'particular' }" class="btn btn-ghost">{{ 'Clase particular' | t }}</a>
+            </div>
+          </article>
+        }
+
+        <div class="client-side">
+          @if (!loading) {
+            @let a = activity;
+            <article class="card activity-card">
+              <div class="activity-top">
+                <div
+                  class="goal-ring"
+                  [style.--goal]="goalPercent(a)"
+                  role="img"
+                  [attr.aria-label]="'Objetivo semanal: ' + (a.thisWeekDone + a.thisWeekBooked) + ' de ' + a.goal + ' clases'"
+                >
+                  <strong>{{ a.thisWeekDone + a.thisWeekBooked }}<small>/{{ a.goal }}</small></strong>
+                </div>
+                <div class="activity-text">
+                  <h2>Tu semana</h2>
+                  <p>
+                    @if (a.thisWeekDone >= a.goal) {
+                      ¡Objetivo cumplido! Llevas {{ a.thisWeekDone }} clases esta semana.
+                    } @else if (a.thisWeekDone + a.thisWeekBooked >= a.goal) {
+                      Vas bien: {{ a.thisWeekDone }} hechas y {{ a.thisWeekBooked }} reservadas. Si vas a todas, cumples tu objetivo.
+                    } @else {
+                      Te faltan {{ a.goal - a.thisWeekDone - a.thisWeekBooked }} para tu objetivo de {{ a.goal }} clases.
+                      <a routerLink="/reservar">Ver horario</a>
+                    }
+                  </p>
+                </div>
+              </div>
+
+              <dl class="activity-facts">
+                <div>
+                  <dt>Racha</dt>
+                  <dd>{{ a.streak }} {{ a.streak === 1 ? 'semana' : 'semanas' }}</dd>
+                </div>
+                <div>
+                  <dt>Clases hechas</dt>
+                  <dd>{{ a.total }}</dd>
+                </div>
+                <div>
+                  <dt>Tu favorita</dt>
+                  <dd>{{ a.favorite ?? '—' }}</dd>
+                </div>
+              </dl>
+
+              <div class="weeks-chart" role="img" [attr.aria-label]="'Clases por semana en las últimas 12 semanas'">
+                @for (w of a.weeks; track $index) {
+                  <span
+                    class="week-bar"
+                    [class.current]="w.current"
+                    [class.met]="w.count >= a.goal"
+                    [style.height.%]="w.count ? 12 + (w.count / a.maxWeek) * 88 : 4"
+                    [title]="'Semana del ' + w.label + ': ' + w.count + (w.count === 1 ? ' clase' : ' clases')"
+                  ></span>
+                }
+              </div>
+              <p class="weeks-caption">Últimas 12 semanas · en coral, las que cumpliste el objetivo</p>
+            </article>
+          }
+
+          @if (membership?.plan; as plan) {
+            @let m = membership!;
+            <article class="card plan-card" [attr.data-plan]="plan.id">
+              <div class="plan-head">
+                <span class="plan-name">{{ plan.label }}</span>
+                @if (plan.monthlyPrice > 0) {
+                  <span class="chip" [class.green]="m.currentFeePaid" [class.amber]="!m.currentFeePaid">
+                    {{ m.currentFeePaid ? 'Cuota del mes pagada' : 'Cuota del mes pendiente' }}
+                  </span>
+                }
+              </div>
+              @if (m.includedClasses) {
+                <p class="plan-use">
+                  <strong>{{ m.remainingClasses }}</strong>
+                  {{ m.remainingClasses === 1 ? 'clase disponible' : 'clases disponibles' }}
+                  {{ plan.id === 'PRUEBA' ? 'en tu prueba' : 'este mes' }}
+                  <small>({{ m.usedClasses }} de {{ m.includedClasses }} usadas)</small>
+                </p>
+                <div class="plan-meter" role="img" [attr.aria-label]="m.usedClasses + ' de ' + m.includedClasses + ' clases usadas'">
+                  <span [style.width.%]="membershipPercent(m)"></span>
+                </div>
+              } @else {
+                <p class="plan-use"><strong>Sin límite</strong> · {{ m.usedClasses }} clases este mes</p>
+              }
+              @if (plan.id === 'PRUEBA') {
+                <p class="hint">¿Te gusta? Pásate a un plan en recepción. <a routerLink="/" fragment="tarifas">Ver tarifas</a></p>
+              } @else if (m.remainingClasses === 0) {
+                <p class="hint">Has usado todas las clases de este mes. Si entrenas más, el Ilimitado te sale a cuenta.</p>
+              }
+            </article>
+          }
+
+          @if (pendingRatings.length > 0) {
+            <article class="card rate-card">
+              <h2>{{ '¿Qué tal fueron tus clases?' | t }}</h2>
+              <p class="hint">{{ 'Tu valoración ayuda al gimnasio a mejorar sus clases y monitores.' | t }}</p>
+              <ul class="rows">
+                @for (booking of pendingRatings; track booking.id) {
+                  <li>
+                    <span class="row-main">
+                      <strong>{{ booking.className }}</strong>
+                      <small>{{ booking.startTime | ldate: "d 'de' MMMM" }}</small>
+                    </span>
+                    <ng-container [ngTemplateOutlet]="starsTpl" [ngTemplateOutletContext]="{ $implicit: booking }" />
+                  </li>
+                }
+              </ul>
+            </article>
+          }
+
+          <div class="client-links">
+            <button type="button" (click)="navigateSection('reservas')">
+              <app-icon name="calendar" />
+              <span class="row-main">
+                <strong>{{ 'Próximas clases' | t }}</strong>
+                <small>{{ 'Reservas pendientes de disfrutar' | t }}</small>
+              </span>
+              <b class="num">{{ upcomingBookings.length }}</b>
+              <app-icon name="right" />
+            </button>
+            <button type="button" (click)="navigateSection('historial')">
+              <app-icon name="clock" />
+              <span class="row-main">
+                <strong>{{ 'Historial' | t }}</strong>
+                <small>{{ 'Clases pasadas: valóralas' | t }}</small>
+              </span>
+              <b class="num">{{ historyBookings.length }}</b>
+              <app-icon name="right" />
+            </button>
+            <button type="button" (click)="navigateSection('datos')">
+              <app-icon name="user" />
+              <span class="row-main">
+                <strong>{{ 'Mis datos personales' | t }}</strong>
+                <small>{{ 'Actualiza tu información de contacto' | t }}</small>
+              </span>
+              <app-icon name="right" />
+            </button>
+            <button type="button" (click)="navigateSection('contrasena')">
+              <app-icon name="lock" />
+              <span class="row-main">
+                <strong>{{ 'Seguridad de la cuenta' | t }}</strong>
+                <small>{{ 'Cambia tu contraseña' | t }}</small>
+              </span>
+              <app-icon name="right" />
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- MIS RESERVAS -->
+    @if (activeSection === 'reservas') {
+      <div class="page-heading">
+        <div>
+          <h1>{{ 'Mis reservas' | t }}</h1>
+          <p>{{ 'Tus próximas clases: cámbialas de sesión o cancélalas si no puedes venir.' | t }}</p>
+        </div>
+        <ng-container [ngTemplateOutlet]="refreshButton" />
+      </div>
+
+      @if (loading) {
+        <div class="card empty-state">
+          <span class="spinner"></span>
+          <p>{{ 'Cargando tus reservas...' | t }}</p>
+        </div>
+      } @else {
+        @for (booking of upcomingBookings; track booking.id) {
+          <article class="card visit">
+            <ng-container [ngTemplateOutlet]="visitInfo" [ngTemplateOutletContext]="{ $implicit: booking }" />
+            <div class="visit-actions">
+              @if (canCancel(booking) && !booking.privateSession) {
+                <button type="button" class="btn btn-primary" (click)="reschedulingBooking = booking" [disabled]="cancellingId !== null">
+                  {{ 'Cambiar de sesión' | t }}
+                </button>
+              }
+              @if (canCancel(booking)) {
+                <button type="button" class="btn btn-danger" (click)="cancelBooking(booking)" [disabled]="cancellingId !== null">
+                  {{ (cancellingId === booking.id ? 'Cancelando...' : 'Cancelar reserva') | t }}
+                </button>
+              }
+              <button type="button" class="btn btn-ghost" (click)="addToCalendar(booking)"><app-icon name="calendar" />{{ 'Añadir al calendario' | t }}</button>
+              <a routerLink="/reservar" [queryParams]="{ clase: booking.classId }" class="btn btn-ghost">
+                {{ 'Ver más sesiones de esta clase' | t }}
+              </a>
+            </div>
+          </article>
+        } @empty {
+          <div class="card empty-state">
+            <app-icon name="calendar" />
+            <h2>{{ 'No tienes clases reservadas' | t }}</h2>
+            <p>{{ 'Cuando reserves una plaza, aparecerá aquí con su fecha, hora, monitor y sala.' | t }}</p>
+            <div class="empty-actions">
+              <a routerLink="/reservar" class="btn btn-primary">{{ 'Reservar una clase' | t }}</a>
+              <a routerLink="/reservar" [queryParams]="{ modo: 'particular' }" class="btn btn-ghost">{{ 'Pedir una clase particular' | t }}</a>
+            </div>
+          </div>
+        }
+      }
+    }
+
+    <!-- HISTORIAL -->
+    @if (activeSection === 'historial') {
+      <div class="page-heading">
+        <div>
+          <h1>{{ 'Historial' | t }}</h1>
+          <p>{{ 'Tus clases pasadas. Valora las que hiciste: tus valoraciones alimentan el recomendador.' | t }}</p>
+        </div>
+        <ng-container [ngTemplateOutlet]="refreshButton" />
+      </div>
+
+      @if (loading) {
+        <div class="card empty-state">
+          <span class="spinner"></span>
+          <p>{{ 'Cargando tu historial...' | t }}</p>
+        </div>
+      } @else if (historyBookings.length > 0) {
+        <div class="history-filter" role="group" aria-label="Filtrar historial">
+          <button type="button" class="chip" [class.on]="historyFilter === 'all'" (click)="setHistoryFilter('all')">Todas</button>
+          <button type="button" class="chip" [class.on]="historyFilter === 'unrated'" (click)="setHistoryFilter('unrated')">
+            Por valorar ({{ unratedCount }})
+          </button>
+        </div>
+        <section class="card history">
+          @for (booking of visibleHistoryBookings; track booking.id) {
+            <article class="visit">
+              <ng-container [ngTemplateOutlet]="visitInfo" [ngTemplateOutletContext]="{ $implicit: booking }" />
+              <div class="history-actions">
+                @if (canRate(booking)) {
+                  <ng-container [ngTemplateOutlet]="starsTpl" [ngTemplateOutletContext]="{ $implicit: booking }" />
+                }
+                <a routerLink="/reservar" [queryParams]="{ clase: booking.classId }" class="btn btn-sm">
+                  {{ 'Reservar de nuevo' | t }}
+                </a>
+              </div>
+            </article>
+          }
+        </section>
+
+        @if (historyFilter === 'unrated' && unratedCount === 0) {
+          <p class="hint">¡Todo valorado! Gracias: así PULSO te recomienda mejor.</p>
+        }
+        @if ((historyFilter === 'all' ? historyBookings.length : unratedCount) > historyPageSize) {
+          <div class="history-more">
+            <span class="hint">
+              {{ 'Mostrando {shown} de {total} clases' | t: { shown: visibleHistoryBookings.length, total: historyFilter === 'all' ? historyBookings.length : unratedCount } }}
+            </span>
+            <button type="button" class="btn" (click)="toggleHistory()">
+              {{ (hasMoreHistory ? 'Ver más clases' : 'Ver menos') | t }}
+            </button>
+          </div>
+        }
+      } @else {
+        <div class="card empty-state">
+          <app-icon name="clock" />
+          <h2>{{ 'Tu historial está vacío' | t }}</h2>
+          <p>{{ 'Cuando vayas a clase la verás aquí y podrás valorarla.' | t }}</p>
+          <a routerLink="/reservar" class="btn btn-primary">{{ 'Reservar una clase' | t }}</a>
+        </div>
+      }
+    }
+
+    <!-- PERFIL: DATOS Y CONTRASEÑA -->
+    @if (activeSection === 'datos' || activeSection === 'contrasena') {
+      <div class="page-heading">
+        <div>
+          <h1>{{ 'Mi perfil' | t }}</h1>
+          <p>{{ (activeSection === 'datos' ? 'Mantén actualizados los datos de tu cuenta.' : 'Utiliza una contraseña segura para proteger tu cuenta.') | t }}</p>
+        </div>
+        <div class="segmented" role="group" [attr.aria-label]="'Opciones de perfil' | t">
+          <button type="button" [class.active]="activeSection === 'datos'" (click)="navigateSection('datos')">{{ 'Mis datos' | t }}</button>
+          <button type="button" [class.active]="activeSection === 'contrasena'" (click)="navigateSection('contrasena')">{{ 'Contraseña' | t }}</button>
+        </div>
+      </div>
+    }
+
+    @if (activeSection === 'datos') {
+      <div class="grid-2">
+        <section class="card">
+          <div class="card-heading">
+            <div>
+              <h2>{{ 'Datos personales' | t }}</h2>
+              <p>{{ 'Los cambios se guardarán en tu cuenta PULSO.' | t }}</p>
+            </div>
+          </div>
+
+          @if (profileSuccessMessage) {
+            <div class="notice notice-success" role="status">{{ profileSuccessMessage | t }}</div>
+          }
+          @if (profileErrorMessage) {
+            <div class="notice notice-error" role="alert">{{ profileErrorMessage | t }}</div>
+          }
+
+          <form class="stack" (ngSubmit)="saveProfile()">
+            <div class="field">
+              <label for="profileName">{{ 'Nombre completo' | t }}</label>
+              <input
+                id="profileName"
+                name="profileName"
+                type="text"
+                [(ngModel)]="profileName"
+                autocomplete="name"
+                maxlength="100"
+                [readonly]="nameLocked"
+                [attr.aria-describedby]="nameLocked ? 'nameLockedHint' : null"
+                required
+              />
+              @if (nameLocked) {
+                <small id="nameLockedHint">{{ 'Recepción ha fijado tu nombre. Si hay algún error, avísanos en tu próxima clase.' | t }}</small>
+              }
+            </div>
+
+            <div class="field">
+              <label for="profileEmail">{{ 'Correo electrónico' | t }}</label>
+              <input id="profileEmail" name="profileEmail" type="email" [(ngModel)]="profileEmail" autocomplete="email" maxlength="150" required />
+              <small>{{ 'Es el correo con el que entras en PULSO.' | t }}</small>
+            </div>
+
+            <div class="field">
+              <label for="profilePhone">{{ 'Teléfono' | t }} <span class="muted">({{ 'opcional' | t }})</span></label>
+              <input id="profilePhone" name="profilePhone" type="tel" [(ngModel)]="profilePhone" autocomplete="tel" maxlength="20" placeholder="600 123 456" />
+              <small>{{ 'Solo para avisarte si se suspende una clase.' | t }}</small>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" [disabled]="savingProfile">
+                {{ (savingProfile ? 'Guardando...' : 'Guardar cambios') | t }}
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
+    }
+
+    @if (activeSection === 'contrasena') {
+      <section class="card card-narrow">
+        <div class="card-heading">
+          <div>
+            <h2>{{ 'Cambiar contraseña' | t }}</h2>
+            <p>{{ 'Introduce tu contraseña actual y elige la nueva.' | t }}</p>
+          </div>
+        </div>
+
+        @if (passwordSuccessMessage) {
+          <div class="notice notice-success" role="status">{{ passwordSuccessMessage | t }}</div>
+        }
+        @if (passwordErrorMessage) {
+          <div class="notice notice-error" role="alert">{{ passwordErrorMessage | t }}</div>
+        }
+
+        <form class="stack" (ngSubmit)="changePassword()">
+          <div class="field">
+            <label for="currentPassword">{{ 'Contraseña actual' | t }}</label>
+            <div class="password">
+              <input id="currentPassword" name="currentPassword" [type]="showCurrentPassword ? 'text' : 'password'" [(ngModel)]="currentPassword" autocomplete="current-password" required />
+              <button
+                type="button"
+                class="link-button"
+                (click)="showCurrentPassword = !showCurrentPassword"
+                [attr.aria-label]="(showCurrentPassword ? 'Ocultar contraseña actual' : 'Mostrar contraseña actual') | t"
+              >
+                {{ (showCurrentPassword ? 'Ocultar' : 'Mostrar') | t }}
+              </button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="newPassword">{{ 'Nueva contraseña' | t }}</label>
+            <div class="password">
+              <input id="newPassword" name="newPassword" [type]="showNewPassword ? 'text' : 'password'" [(ngModel)]="newPassword" autocomplete="new-password" minlength="8" required />
+              <button
+                type="button"
+                class="link-button"
+                (click)="showNewPassword = !showNewPassword"
+                [attr.aria-label]="(showNewPassword ? 'Ocultar nueva contraseña' : 'Mostrar nueva contraseña') | t"
+              >
+                {{ (showNewPassword ? 'Ocultar' : 'Mostrar') | t }}
+              </button>
+            </div>
+            <small>{{ 'Utiliza al menos 8 caracteres.' | t }}</small>
+          </div>
+
+          <div class="field">
+            <label for="confirmNewPassword">{{ 'Confirmar nueva contraseña' | t }}</label>
+            <div class="password">
+              <input id="confirmNewPassword" name="confirmNewPassword" [type]="showConfirmPassword ? 'text' : 'password'" [(ngModel)]="confirmNewPassword" autocomplete="new-password" minlength="8" required />
+              <button
+                type="button"
+                class="link-button"
+                (click)="showConfirmPassword = !showConfirmPassword"
+                [attr.aria-label]="(showConfirmPassword ? 'Ocultar confirmación' : 'Mostrar confirmación') | t"
+              >
+                {{ (showConfirmPassword ? 'Ocultar' : 'Mostrar') | t }}
+              </button>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" [disabled]="changingPassword">
+              {{ (changingPassword ? 'Actualizando...' : 'Actualizar contraseña') | t }}
+            </button>
+          </div>
+        </form>
+      </section>
+    }
+  </main>
+
+  <nav class="tabbar" [attr.aria-label]="'Navegación del panel' | t">
+    @for (tab of tabs; track tab.id; let i = $index) {
+      @if (i === 2) {
+        <a routerLink="/reservar" class="tab-book"><span><app-icon name="plus" /></span>{{ 'Reservar' | t }}</a>
+      }
+      @if (tab.id === 'historial') {
+        <!-- En el móvil, «Entrenar» ocupa el sitio del historial (se llega a él desde el resumen) -->
+        <a routerLink="/entrenar"><app-icon name="dumbbell" />{{ 'Entrenar' | t }}</a>
+      } @else {
+        <button
+          type="button"
+          [class.active]="isTabActive(tab.id)"
+          [attr.aria-current]="isTabActive(tab.id) ? 'page' : null"
+          (click)="navigateSection(tab.id)"
+        >
+          <app-icon [name]="tab.icon" />{{ tab.label | t }}
+        </button>
+      }
+    }
+  </nav>
+
+  @if (reschedulingBooking; as booking) {
+    <app-reschedule-dialog [booking]="booking" (rescheduled)="onRescheduled($event)" (closed)="reschedulingBooking = null" />
+  }
+  <app-dialog-host />
+</div>
+
+<ng-template #refreshButton>
+  <button type="button" class="btn btn-refresh" (click)="refresh()" [disabled]="refreshing">
+    <app-icon name="refresh" /><span>{{ (refreshing ? 'Actualizando...' : 'Actualizar') | t }}</span>
+  </button>
+</ng-template>
+
+<ng-template #visitInfo let-booking>
+  <div class="visit-date">
+    <span>{{ booking.startTime | ldate: 'MMM' }}</span>
+    <strong class="num">{{ booking.startTime | ldate: 'd' }}</strong>
+    <span class="num">{{ booking.startTime | ldate: 'yyyy' }}</span>
+  </div>
+  <div class="visit-info">
+    <div class="visit-title">
+      <h2>{{ booking.className }}</h2>
+      <span class="chip" [attr.data-status]="booking.status">{{ statusLabel(booking.status, booking.lateCancellation, booking.cancelledByGym) }}</span>
+    </div>
+    <p class="first-upper">{{ booking.startTime | ldate: "EEEE, d 'de' MMMM" }}</p>
+    <p class="num">
+      {{ booking.startTime | ldate: 'HH:mm' }} – {{ booking.endTime | ldate: 'HH:mm' }}
+      @if (booking.coach) {
+        · {{ booking.coach }} · {{ booking.privateSession ? 'Clase particular' : booking.room }}
+      }
+    </p>
+    @if (booking.notes) {
+      <p class="visit-notes">{{ 'Notas:' | t }} {{ booking.notes }}</p>
+    }
+  </div>
+</ng-template>
+
+<ng-template #starsTpl let-booking>
+  <span class="stars" role="group" [attr.aria-label]="'Valorar la clase' | t" (mouseleave)="hoverRating = null">
+    @for (star of stars; track star) {
+      <button
+        type="button"
+        [class.on]="starOn(booking, star)"
+        [disabled]="ratingId !== null"
+        [attr.aria-label]="star + ' de 5'"
+        (mouseenter)="hoverRating = { id: booking.id, value: star }"
+        (click)="rate(booking, star)"
+      >
+        ★
+      </button>
+    }
+  </span>
+</ng-template>

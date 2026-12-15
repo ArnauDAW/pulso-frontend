@@ -1,0 +1,99 @@
+<section class="register-page">
+  <!-- VOLVER AL INICIO -->
+  <a class="back-home" routerLink="/" [attr.aria-label]="'Volver al inicio' | t" [attr.title]="'Volver al inicio' | t">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M19 12H5"></path>
+      <path d="m12 19-7-7 7-7"></path>
+    </svg>
+    <span>{{ 'Volver al inicio' | t }}</span>
+  </a>
+
+  <div class="register-container">
+    <!-- ENCABEZADO -->
+    <div class="register-heading">
+      <span class="eyebrow">{{ 'ÚNETE A PULSO' | t }}</span>
+      <h1>{{ 'Tu mejor versión empieza aquí.' | t }}</h1>
+      <p>{{ 'Crea tu cuenta, apunta tus rutinas y prueba 2 clases gratis. Sin compromiso.' | t }}</p>
+    </div>
+
+    @if (errorMessage) {
+      <p class="register-error" role="alert">{{ errorMessage | t }}</p>
+    }
+
+    <form class="register-form" #registerForm="ngForm" (ngSubmit)="onRegister()">
+      <div class="form-field">
+        <label for="name">{{ 'Nombre completo' | t }}</label>
+        <input id="name" type="text" name="name" [(ngModel)]="name" [placeholder]="'Tu nombre y apellidos' | t"
+          autocomplete="name" maxlength="100" required />
+      </div>
+
+      <div class="form-field">
+        <label for="email">{{ 'Correo electrónico' | t }}</label>
+        <input id="email" type="email" name="email" [(ngModel)]="email" placeholder="tu@correo.com"
+          autocomplete="email" maxlength="150" required />
+        <span class="field-hint">{{ 'Lo usarás para entrar en PULSO.' | t }}</span>
+      </div>
+
+      <div class="form-field">
+        <label for="password">{{ 'Contraseña' | t }}</label>
+        <div class="password-wrapper">
+          <input id="password" [type]="showPassword ? 'text' : 'password'" name="password" [(ngModel)]="password"
+            [placeholder]="'Mínimo 8 caracteres, con letras y números' | t" autocomplete="new-password"
+            minlength="8" maxlength="72" required />
+          <button class="password-toggle" type="button" (click)="showPassword = !showPassword">
+            {{ (showPassword ? 'Ocultar' : 'Mostrar') | t }}
+          </button>
+        </div>
+        @if (password) {
+          <div class="strength" [attr.data-level]="strength">
+            <span class="strength-bar"><i [style.width.%]="strength * 25"></i></span>
+            <span class="field-hint">{{ strengthLabel | t }}</span>
+          </div>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="confirmPassword">{{ 'Repite la contraseña' | t }}</label>
+        <input id="confirmPassword" [type]="showPassword ? 'text' : 'password'" name="confirmPassword"
+          [(ngModel)]="confirmPassword" [placeholder]="'Repite tu contraseña' | t" autocomplete="new-password"
+          maxlength="72" required />
+      </div>
+
+      <div class="form-field">
+        <label for="phone">
+          {{ 'Teléfono' | t }}
+          <span class="optional-label">{{ 'Opcional' | t }}</span>
+        </label>
+        <input id="phone" type="tel" name="phone" [(ngModel)]="phone" placeholder="600 123 456"
+          autocomplete="tel" maxlength="20" />
+        <span class="field-hint">{{ 'Solo para avisarte si se suspende una clase.' | t }}</span>
+      </div>
+
+      <label class="terms-check">
+        <input type="checkbox" name="acceptTerms" [(ngModel)]="acceptTerms" />
+        <span>{{ 'He leído y acepto el' | t }} <a routerLink="/aviso-legal" target="_blank">{{ 'aviso legal y la política de privacidad' | t }}</a>.</span>
+      </label>
+
+      <button class="register-button" type="submit" [disabled]="registerForm.invalid || loading">
+        {{ (loading ? 'Creando cuenta...' : 'Crear cuenta') | t }}
+        @if (!loading) {
+          <span aria-hidden="true">→</span>
+        }
+      </button>
+
+      <p class="login-link">
+        {{ '¿Ya tienes una cuenta?' | t }}
+        <a routerLink="/login">{{ 'Iniciar sesión' | t }}</a>
+      </p>
+      <p class="login-link">
+        {{ '¿Te dimos de alta en recepción?' | t }}
+        <a routerLink="/activar-cuenta">{{ 'Activa tu cuenta' | t }}</a>
+      </p>
+    </form>
+
+    <div class="register-footer">
+      <span>PULSO</span>
+      <p>{{ 'Entrena con sentido.' | t }}</p>
+    </div>
+  </div>
+</section>

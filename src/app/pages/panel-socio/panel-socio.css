@@ -1,0 +1,655 @@
+/* Panel del socio. Lo común está en shared/panel/panel-ui.css. */
+.client-bar {
+  position: sticky;
+  top: 0;
+  z-index: 400;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: calc(10px + env(safe-area-inset-top)) max(24px, calc((100vw - 1080px) / 2)) 10px;
+  border-bottom: 1px solid var(--p-line);
+  background: var(--p-surface);
+}
+
+.client-logo {
+  --logo-h: 44px;
+  --brand-text-size: 19px;
+
+  justify-self: start;
+}
+
+.client-nav {
+  display: flex;
+  gap: 4px;
+}
+
+.client-nav button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--p-radius-sm);
+  background: none;
+  color: var(--p-muted);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.client-nav button:hover {
+  color: var(--p-text);
+}
+
+.client-nav button.active {
+  background: var(--p-sunken);
+  color: var(--p-text);
+}
+
+.client-bar-actions {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: 8px;
+}
+
+.client-lang {
+  display: flex;
+}
+
+.client-lang button {
+  min-width: 36px;
+  min-height: 40px;
+  border: 0;
+  background: none;
+  color: var(--p-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.client-lang button.active {
+  color: var(--p-text);
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-color: var(--gold);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+.client-main {
+  width: min(1080px, 100% - 48px);
+  margin: 0 auto;
+  padding: 32px 0 64px;
+}
+
+.client-main > .card + .card {
+  margin-top: 12px;
+}
+
+.client .first-upper::first-letter {
+  text-transform: uppercase;
+}
+
+/* RESUMEN */
+.client-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.next-visit {
+  padding: 28px;
+  border-radius: 20px;
+  background: var(--ink);
+  color: #fff;
+}
+
+.next-visit-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: rgba(255, 255, 255, 0.75);
+  font-weight: 600;
+}
+
+.next-visit-top strong {
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #24262a;
+  font-size: 13px;
+}
+
+.next-visit .next-visit-time {
+  margin-top: 28px;
+  font-size: clamp(56px, 8vw, 84px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+.next-visit-date {
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.next-visit-date::first-letter {
+  text-transform: uppercase;
+}
+
+.next-visit-class {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 16px;
+}
+
+.next-visit .next-visit-notes {
+  margin-top: 6px;
+  color: rgba(255, 255, 255, 0.75);
+  overflow-wrap: anywhere;
+}
+
+.next-visit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.next-visit .btn:not(.btn-gold) {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: transparent;
+  color: #fff;
+}
+
+.next-visit .btn:not(.btn-gold):hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.next-visit-empty p + p {
+  margin-top: 8px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.client-side {
+  display: grid;
+  gap: 16px;
+}
+
+.client .client-side > .card.card {
+  margin: 0;
+}
+
+.stamps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 12px;
+}
+
+.stamps span {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1.5px dashed #d3d0c7;
+  border-radius: 50%;
+  color: #c5c2b8;
+}
+
+.stamps app-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.stamps .done {
+  border: 0;
+  background: var(--gold);
+  color: #24262a;
+}
+
+.client-links {
+  overflow: hidden;
+  border: 1px solid var(--p-line);
+  border-radius: var(--p-radius);
+  background: var(--p-surface);
+}
+
+.client-links button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 13px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.client-links button + button {
+  border-top: 1px solid var(--p-line-soft);
+}
+
+.client-links button:hover {
+  background: #faf9f7;
+}
+
+.client-links app-icon {
+  color: var(--p-muted);
+}
+
+.client-links app-icon:last-child {
+  width: 16px;
+  height: 16px;
+}
+
+/* RESERVAS E HISTORIAL */
+.visit {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.visit-date {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  width: 68px;
+  padding: 8px 0;
+  border-radius: 12px;
+  background: var(--p-sunken);
+  color: var(--p-muted);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.visit-date strong {
+  color: var(--p-text);
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.visit-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.visit-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.client .visit-info p {
+  color: var(--p-muted);
+}
+
+.client .visit-notes {
+  margin-top: 4px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.visit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 330px;
+}
+
+.history {
+  padding-block: 4px !important;
+}
+
+.history .visit {
+  padding: 14px 0;
+}
+
+.history .visit + .visit {
+  border-top: 1px solid var(--p-line-soft);
+}
+
+.history-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+/* PERFIL */
+.client .stack {
+  display: grid;
+  gap: 16px;
+}
+
+.client .phone-confirm {
+  margin-top: 16px;
+}
+
+.client .card-narrow {
+  max-width: 560px;
+}
+
+.client .grid-2 {
+  align-items: start;
+}
+
+.client .password {
+  position: relative;
+}
+
+.client .password input {
+  padding-right: 88px;
+}
+
+.client .password .link-button {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  transform: translateY(-50%);
+}
+
+@media (max-width: 860px) {
+  .client-bar {
+    grid-template-columns: 1fr auto;
+    padding-inline: 16px;
+    padding-block: calc(4px + env(safe-area-inset-top)) 4px;
+  }
+
+  .client-nav,
+  .client-bar .client-book {
+    display: none;
+  }
+
+  .client-main {
+    width: calc(100% - 32px);
+    padding: 20px 0 110px;
+  }
+
+  .client-summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .next-visit {
+    padding: 22px;
+  }
+
+  .next-visit .next-visit-time {
+    margin-top: 18px;
+  }
+
+  .next-visit-actions .btn {
+    flex: 1;
+  }
+
+  .tab-book span {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    margin-top: -4px;
+    border-radius: 50%;
+    background: var(--ink);
+    color: #fff;
+  }
+
+  .client .tab-book {
+    gap: 1px;
+    color: var(--ink);
+  }
+}
+
+@media (max-width: 640px) {
+  .visit {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+
+  .visit-date {
+    width: 58px;
+  }
+
+  .visit-info {
+    flex: 1 1 calc(100% - 72px);
+  }
+
+  .visit-actions,
+  .visit > .btn {
+    width: 100%;
+    max-width: none;
+  }
+
+  .visit-actions .btn {
+    flex: 1 1 auto;
+  }
+
+  .client .history .visit > .btn {
+    width: auto;
+    margin: -4px 0 0 72px;
+  }
+}
+
+/* Valoraciones de clases (PULSO) */
+.client .stars {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.client .stars button {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--sand);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.15s var(--ease);
+}
+
+.client .stars button.on {
+  color: #f5a623;
+}
+
+.client .stars button:hover:not(:disabled) {
+  transform: scale(1.15);
+}
+
+.client .stars button:disabled {
+  cursor: default;
+}
+
+.client .history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.client .rate-card .rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* TU ACTIVIDAD: anillo del objetivo semanal, racha y barras de 12 semanas */
+.client .activity-card {
+  display: grid;
+  gap: 14px;
+}
+
+.client .activity-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.client .goal-ring {
+  --goal: 0;
+  flex: none;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(closest-side, var(--p-surface) 78%, transparent 79%),
+    conic-gradient(var(--gold) calc(var(--goal) * 1%), var(--p-line) 0);
+}
+
+.client .goal-ring strong {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.client .goal-ring small {
+  font-size: 0.8rem;
+  color: var(--p-muted);
+  font-weight: 600;
+}
+
+.client .activity-text h2 {
+  margin: 0 0 4px;
+}
+
+.client .activity-text p {
+  margin: 0;
+  color: var(--p-muted);
+  font-size: 0.9rem;
+}
+
+.client .activity-text a {
+  color: var(--gold-text);
+  font-weight: 600;
+}
+
+.client .activity-facts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+
+.client .activity-facts div {
+  background: var(--p-sunken);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.client .activity-facts dt {
+  font-size: 0.72rem;
+  color: var(--p-muted);
+}
+
+.client .activity-facts dd {
+  margin: 2px 0 0;
+  font-weight: 700;
+}
+
+.client .weeks-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 56px;
+}
+
+.client .week-bar {
+  flex: 1;
+  border-radius: 4px 4px 2px 2px;
+  background: var(--p-line);
+}
+
+.client .week-bar.met {
+  background: var(--gold);
+}
+
+.client .week-bar.current {
+  outline: 2px solid var(--ink, #16181d);
+  outline-offset: 1px;
+}
+
+.client .weeks-caption {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--p-muted);
+}
+
+/* Filtro del historial */
+.client .history-filter {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.client .history-filter .chip {
+  cursor: pointer;
+  border: 1px solid var(--p-line);
+  background: var(--p-surface);
+}
+
+.client .history-filter .chip.on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+/* Tu plan */
+.client .plan-card {
+  display: grid;
+  gap: 10px;
+}
+
+.client .plan-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.client .plan-name {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.client .plan-use {
+  margin: 0;
+}
+
+.client .plan-use small {
+  color: var(--p-muted);
+}
+
+.client .plan-meter {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--p-line);
+  overflow: hidden;
+}
+
+.client .plan-meter span {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+}

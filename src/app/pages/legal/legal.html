@@ -1,0 +1,133 @@
+<article class="legal-page">
+  <header class="page-header">
+    <span class="kicker">{{ 'Información legal' | t }}</span>
+    <h1 class="section-title">{{ title[0] | t }} <em>{{ title[1] | t }}</em></h1>
+    <p class="updated">{{ 'Última actualización: {date}' | t: { date: lastUpdated() } }}</p>
+  </header>
+
+  <nav class="legal-tabs" [attr.aria-label]="'Documentos legales' | t">
+    <a routerLink="/aviso-legal" [class.active]="document === 'aviso-legal'">{{ 'Aviso legal' | t }}</a>
+    <a routerLink="/politica-de-privacidad" [class.active]="document === 'privacidad'">
+      {{ 'Política de privacidad' | t }}
+    </a>
+    <a routerLink="/politica-de-cookies" [class.active]="document === 'cookies'">
+      {{ 'Política de cookies' | t }}
+    </a>
+  </nav>
+
+  <div class="legal-content">
+    <p class="academic-note">
+      {{ 'PULSO es un proyecto académico. El gimnasio, sus datos y los socios de la demostración son ficticios; estos textos explican cómo trata los datos la aplicación.' | t }}
+    </p>
+
+    @switch (document) {
+      <!-- ================= AVISO LEGAL ================= -->
+      @case ('aviso-legal') {
+        <section>
+          <h2>{{ '1. Datos identificativos' | t }}</h2>
+          <ul>
+            <li><strong>{{ 'Titular:' | t }}</strong> {{ legal.owner }}</li>
+            <li><strong>{{ 'Nombre comercial:' | t }}</strong> {{ gym.name }}</li>
+            <li><strong>{{ 'Dirección (ficticia):' | t }}</strong> {{ address }}</li>
+            <li><strong>{{ 'Correo electrónico:' | t }}</strong> {{ contactEmail }}</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2>{{ '2. Objeto' | t }}</h2>
+          <p>
+            {{ 'Esta web presenta las clases dirigidas de PULSO y permite a los socios registrados reservar plaza, valorar las clases a las que asisten y recibir recomendaciones personalizadas.' | t }}
+          </p>
+        </section>
+
+        <section>
+          <h2>{{ '3. Recomendaciones' | t }}</h2>
+          <p>
+            {{ 'Las recomendaciones son orientativas. Se calculan con tu perfil deportivo y con datos agregados de otros socios; no sustituyen el consejo de un profesional sanitario o de un entrenador. Si tienes una lesión, consulta antes de empezar una actividad.' | t }}
+          </p>
+        </section>
+
+        <section>
+          <h2>{{ '4. Responsabilidad' | t }}</h2>
+          <p>
+            {{ 'Al ser un proyecto académico, el servicio se ofrece tal cual, sin garantía de disponibilidad.' | t }}
+          </p>
+        </section>
+      }
+
+      <!-- ================= PRIVACIDAD ================= -->
+      @case ('privacidad') {
+        <section>
+          <h2>{{ '1. Qué datos se tratan' | t }}</h2>
+          <ul>
+            <li><strong>{{ 'Cuenta:' | t }}</strong> {{ 'nombre, correo, teléfono (opcional) y contraseña cifrada.' | t }}</li>
+            <li><strong>{{ 'Perfil deportivo:' | t }}</strong> {{ 'objetivo, nivel, intensidad preferida, días y franjas disponibles y zonas con lesión, si decides indicarlas.' | t }}</li>
+            <li><strong>{{ 'Actividad:' | t }}</strong> {{ 'reservas, asistencia, valoraciones de clases, marcas de «Me interesa / No me interesa» y qué recomendaciones se te han mostrado.' | t }}</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2>{{ '2. Para qué' | t }}</h2>
+          <p>
+            {{ 'Para gestionar tus reservas y para calcular tus recomendaciones. Tus valoraciones también se usan, sin mostrar tu nombre, para recomendar clases a socios con gustos parecidos (filtrado colaborativo).' | t }}
+          </p>
+        </section>
+
+        <section>
+          <h2>{{ '3. Datos de salud' | t }}</h2>
+          <p>
+            {{ 'Las lesiones, la altura y el peso son datos sensibles: solo se usan para recomendarte rutinas y ajustes que no te perjudiquen, y puedes borrarlos cuando quieras desde «Entrenar» → «Mi perfil».' | t }}
+          </p>
+        </section>
+
+        <section>
+          <h2>{{ '4. Tus derechos' | t }}</h2>
+          <p>
+            {{ 'Puedes consultar y corregir tus datos desde «Mi cuenta» y pedir que se borre tu cuenta en recepción.' | t }}
+          </p>
+        </section>
+      }
+
+      <!-- ================= COOKIES ================= -->
+      @case ('cookies') {
+        <section>
+          <h2>{{ '1. Qué utiliza esta web' | t }}</h2>
+          <p>
+            <strong>{{ 'No se usan cookies publicitarias ni de analítica.' | t }}</strong>
+            {{ 'Solo se guarda en el almacenamiento local del navegador lo imprescindible para mantener la sesión:' | t }}
+          </p>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>{{ 'Nombre' | t }}</th>
+                  <th>{{ 'Finalidad' | t }}</th>
+                  <th>{{ 'Duración' | t }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>pulso_token</td>
+                  <td>{{ 'Mantener tu sesión iniciada de forma segura.' | t }}</td>
+                  <td>{{ 'Hasta cerrar sesión' | t }}</td>
+                </tr>
+                <tr>
+                  <td>pulso_user</td>
+                  <td>{{ 'Recordar tu nombre y tipo de cuenta mientras tienes la sesión iniciada.' | t }}</td>
+                  <td>{{ 'Hasta cerrar sesión' | t }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section>
+          <h2>{{ '2. Cómo borrarlas' | t }}</h2>
+          <p>
+            {{ 'Cerrando sesión o desde la configuración de tu navegador. Si las borras, tendrás que volver a iniciar sesión.' | t }}
+          </p>
+        </section>
+      }
+    }
+  </div>
+</article>

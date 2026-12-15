@@ -1,0 +1,147 @@
+import { ChangeDetectorRef, Component, HostListener, inject } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive, NavigationEnd } from '@angular/router';
+import { filter } from 'rxjs';
+import { Auth } from '../../../core/services/auth';
+import { Business } from '../../../core/services/business';
+import { Brand } from '../brand/brand';
+import { TranslatePipe } from '../../../core/i18n/i18n';
+
+type NavItem = 'inicio' | 'clases' | 'tarifas' | 'contacto';
+
+// Secciones de la portada (en orden) y la opción del menú que activan.
+const HOME_SECTIONS: [string, NavItem][] = [
+  ['clases', 'clases'],
+  ['tarifas', 'tarifas'],
+  ['contacto', 'contacto'],
+];
+
+@Component({
+  selector: 'app-header',
+  imports: [RouterLink, RouterLinkActive, TranslatePipe, Brand],
+  templateUrl: './header.html',
+  styleUrl: './header.css',
+})
+export class Header {
+  private readonly auth = inject(Auth);
+  private readonly router = inject(Router);
+  private readonly cdr = inject(ChangeDetectorRef);
+  readonly business = inject(Business);
+
+  isScrolled = false;
+  menuOpen = false;
+  private homeSection: NavItem = 'inicio';
+
+  constructor() {
+    this.router.events.pipe(filter((event) => event instanceof NavigationEnd)).subscribe(() => {
+      this.isScrolled = false;
+      this.homeSection = 'inicio';
+      this.closeMenu();
+      // Sin zone.js la cabecera no se repinta sola al cambiar de página.
+      this.cdr.markForCheck();
+
+      // Al llegar a la portada con un ancla (/#clases), marcar la sección tras el desplazamiento.
+      setTimeout(() => {
+        this.onWindowScroll();
+        this.cdr.markForCheck();
+      }, 400);
+    });
+  }
+
+  get isAuthPage(): boolean {
+    return ['/login', '/registro', '/activar-cuenta'].includes(this.router.url.split('?')[0]);
+  }
+
+  // En la portada, antes de hacer scroll, la cabecera es transparente sobre la foto.
+  get overHero(): boolean {
+    return !this.isScrolled && this.router.url.split(/[?#]/)[0] === '/';
+  }
+
+  get isLoggedIn(): boolean {
+    return this.auth.isAuthenticated();
+  }
+
+  get userName(): string {
+    return this.auth.getUser()?.name ?? '';
+  }
+
+  get isAdmin(): boolean {
+    return this.auth.getUser()?.role?.toUpperCase() === 'ADMIN';
+  }
+
+  get userPanelUrl(): string {
+    return this.isAdmin ? '/admin' : '/panel';
+  }
+
+  /**
+   * Opción del menú marcada como activa. En la portada depende de la sección
+   * que se está viendo; en el resto de páginas, de la ruta.
+   */
+  get activeNav(): NavItem | null {
+    const path = this.router.url.split(/[?#]/)[0];
+
+    if (path === '/') return this.homeSection;
+
+    return null;
+  }
+
+  @HostListener('window:scroll')
+  onWindowScroll(): void {
+    this.isScrolled = !this.isAuthPage && window.scrollY > 50;
+    this.updateHomeSection();
+  }
+
+  private updateHomeSection(): void {
+    if (this.router.url.split(/[?#]/)[0] !== '/') return;
+
+    // Una sección cuenta como "actual" cuando su parte superior ha pasado el 40 % de la pantalla.
+    const line = window.innerHeight * 0.4;
+    const atBottom = window.innerHeight + window.scrollY >= document.body.scrollHeight - 4;
+    let current: NavItem = 'inicio';
+
+    for (const [id, item] of HOME_SECTIONS) {
+      const section = document.getElementById(id);
+      if (section && section.getBoundingClientRect().top <= line) current = item;
+    }
+
+    this.homeSection = atBottom && document.getElementById('contacto') ? 'contacto' : current;
+  }
+
+  toggleMenu(): void {
+    if (this.isAuthPage) {
+      return;
+    }
+
+    this.menuOpen = !this.menuOpen;
+  }
+
+  // Clases y Contacto son secciones de la portada: si ya estamos en ella, solo se desplaza.
+  goToSection(id: string, event: Event): void {
+    this.closeMenu();
+
+    if (this.router.url.split(/[?#]/)[0] !== '/') return;
+
+    if (id === 'inicio') {
+      event.preventDefault();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    const section = document.getElementById(id);
+
+    if (section) {
+      event.preventDefault();
+      section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  closeMenu(): void {
+    this.menuOpen = false;
+  }
+
+  logout(): void {
+    this.auth.logout();
+    this.closeMenu();
+
+    void this.router.navigate(['/']);
+  }
+}

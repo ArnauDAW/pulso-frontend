@@ -1,0 +1,116 @@
+<div class="page-heading">
+  <div>
+    <h1>Socios</h1>
+    <p>{{ clients().length }} {{ clients().length === 1 ? 'socio' : 'socios' }}</p>
+  </div>
+  <div class="heading-actions">
+    <button type="button" class="btn btn-refresh" (click)="refresh.emit()" [disabled]="loading()">
+      <app-icon name="refresh" /><span>{{ loading() ? 'Actualizando…' : 'Actualizar' }}</span>
+    </button>
+    <button type="button" class="btn btn-primary" (click)="create.emit()"><app-icon name="plus" />Nuevo socio</button>
+  </div>
+</div>
+
+@if (error()) {
+  <div class="notice notice-error" role="alert">
+    {{ error() }}
+    <button type="button" class="btn btn-sm" (click)="refresh.emit()" [disabled]="loading()">Reintentar</button>
+  </div>
+}
+
+<div class="tools">
+  <div class="find">
+    <app-icon name="search" />
+    <input
+      type="search"
+      placeholder="Nombre, correo o teléfono"
+      aria-label="Buscar socios"
+      [value]="search()"
+      (input)="setSearch($any($event.target).value)"
+    />
+  </div>
+  <label class="sort">
+    <span>Ordenar por</span>
+    <select [value]="sort()" (change)="sort.set($any($event.target).value)">
+      <option value="name">Nombre</option>
+      <option value="last">Última clase</option>
+      <option value="visits">Más clases</option>
+      <option value="plan">Plan</option>
+      <option value="newest">Más recientes</option>
+    </select>
+  </label>
+</div>
+
+<div class="pills" role="group" aria-label="Filtrar socios">
+  @for (item of filters; track item.id) {
+    <button
+      type="button"
+      [class.active]="filter() === item.id"
+      [attr.aria-pressed]="filter() === item.id"
+      (click)="setFilter(item.id)"
+    >
+      {{ item.label }} <b>{{ counts()[item.id] }}</b>
+    </button>
+  }
+</div>
+
+@if (hints[filter()]; as hint) {
+  <p class="hint filter-hint">{{ hint }}</p>
+}
+
+@if (loading() && clients().length === 0) {
+  <div class="card empty-state"><span class="spinner"></span><p>Cargando socios…</p></div>
+} @else if (visible().length === 0) {
+  <div class="card empty-state">
+    <app-icon name="users" />
+    @if (clients().length === 0) {
+      <h2>Todavía no hay socios</h2>
+      <p>Cuando se registren en la web o los des de alta, aparecerán aquí.</p>
+    } @else {
+      <h2>Ningún socio</h2>
+      <p>{{ search().trim() ? 'No hay nadie con esa búsqueda.' : 'No hay nadie en este grupo.' }}</p>
+      <button type="button" class="btn" (click)="clear()">Ver todos</button>
+    }
+  </div>
+} @else {
+  <section class="card list">
+    <div class="head" aria-hidden="true">
+      <span>Socio</span><span>Última clase</span><span>Próxima reserva</span><span class="right">Clases</span><span class="right">Plan</span><span></span>
+    </div>
+    <ul>
+      @for (row of visible().slice(0, shown()); track row.client.id) {
+        <li [class.blocked]="row.client.blocked">
+          <button type="button" class="who" (click)="openClient.emit(row.client)" [attr.aria-label]="'Abrir la ficha de ' + row.client.name">
+            <span class="avatar" aria-hidden="true">{{ row.initials }}</span>
+            <span class="name">
+              <strong>{{ row.client.name }}</strong>
+              <small class="num">{{ row.phone }}</small>
+              <span class="chips">
+                @if (row.client.blocked) {
+                  <span class="chip red"><app-icon name="ban" />Bloqueado</span>
+                }
+                @if (row.noShows > 0) {
+                  <span class="chip" [class.amber]="row.noShows < 3" [class.red]="row.noShows >= 3">{{ row.noShows }} {{ row.noShows === 1 ? 'falta' : 'faltas' }}</span>
+                }
+                @if (!row.client.active) {
+                  <span class="chip">Sin activar</span>
+                }
+              </span>
+            </span>
+          </button>
+          <span class="cell last" data-label="Última clase">{{ row.lastText || 'Aún no ha venido' }}</span>
+          <span class="cell next" data-label="Próxima reserva" [class.none]="!row.nextText">{{ row.nextText || '—' }}</span>
+          <span class="cell right num visits">{{ row.visits }}</span>
+          <span class="cell right spent"><span class="plan-chip" [attr.data-plan]="row.client.plan">{{ row.client.planLabel || 'Sin plan' }}</span></span>
+          <a class="btn btn-icon btn-ghost call" [href]="'mailto:' + row.client.email" [attr.aria-label]="'Escribir a ' + row.client.name"><app-icon name="mail" /></a>
+        </li>
+      }
+    </ul>
+    @if (visible().length > shown()) {
+      <div class="more">
+        <button type="button" class="btn" (click)="showMore()">Ver más ({{ visible().length - shown() }})</button>
+      </div>
+    }
+  </section>
+  <p class="hint note">Clases de los últimos 13 meses. En la ficha está todo el historial.</p>
+}

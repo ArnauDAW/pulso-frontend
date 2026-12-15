@@ -1,0 +1,164 @@
+<section class="page-heading">
+  <div>
+    <h1>Horario de apertura</h1>
+    <p>Las sesiones de clase fuera de este horario, en días cerrados o en horas suspendidas no se pueden reservar. Al suspenderlas, las reservas que ya había se cancelan solas y no gastan clase del plan del socio.</p>
+  </div>
+</section>
+
+@if (error()) {
+  <div class="notice notice-error" role="alert">{{ error() }}</div>
+}
+@if (message()) {
+  <div class="notice notice-success" role="status">{{ message() }}</div>
+}
+
+@if (loading()) {
+  <div class="card empty-state"><span class="spinner"></span>Cargando horario…</div>
+} @else {
+  <!-- HORARIO SEMANAL -->
+  <section class="card">
+    <div class="card-heading">
+      <div>
+        <h2>Horario de apertura</h2>
+        <p class="hint">
+          Deja vacío un turno si ese día no abre.
+        </p>
+      </div>
+    </div>
+
+    <form (ngSubmit)="saveHours()">
+      <div class="hours-table" role="table" aria-label="Horario semanal">
+        <div class="hours-row hours-head" role="row">
+          <span role="columnheader">Día</span>
+          <span role="columnheader">Mañana</span>
+          <span role="columnheader">Tarde</span>
+        </div>
+        @for (row of rows; track row.dayOfWeek) {
+          <div class="hours-row" role="row" [class.day-closed]="isClosed(row)">
+            <strong role="cell">
+              {{ row.name }}
+              @if (isClosed(row)) {
+                <small>Cerrado</small>
+              }
+            </strong>
+            <span class="shift" role="cell">
+              <input type="time" step="900" [name]="'ms' + row.dayOfWeek" [(ngModel)]="row.morningStart" aria-label="Apertura de mañana" />
+              <span>–</span>
+              <input type="time" step="900" [name]="'me' + row.dayOfWeek" [(ngModel)]="row.morningEnd" aria-label="Cierre de mañana" />
+              @if (row.morningStart || row.morningEnd) {
+                <button type="button" class="clear-shift" (click)="clearShift(row, 'morning')" title="No abre por la mañana" aria-label="No abre por la mañana"><app-icon name="close" /></button>
+              }
+            </span>
+            <span class="shift" role="cell">
+              <input type="time" step="900" [name]="'as' + row.dayOfWeek" [(ngModel)]="row.afternoonStart" aria-label="Apertura de tarde" />
+              <span>–</span>
+              <input type="time" step="900" [name]="'ae' + row.dayOfWeek" [(ngModel)]="row.afternoonEnd" aria-label="Cierre de tarde" />
+              @if (row.afternoonStart || row.afternoonEnd) {
+                <button type="button" class="clear-shift" (click)="clearShift(row, 'afternoon')" title="No abre por la tarde" aria-label="No abre por la tarde"><app-icon name="close" /></button>
+              }
+            </span>
+          </div>
+        }
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" [disabled]="savingHours()">
+          {{ savingHours() ? 'Guardando…' : 'Guardar horario' }}
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <div class="grid-2">
+  <!-- DÍAS CERRADOS -->
+  <section class="card">
+    <div class="card-heading">
+      <div>
+        <h2>Días cerrados</h2>
+        <p class="hint">Esos días no se puede reservar. Las reservas que ya hubiera se cancelan solas y no gastan clase del plan.</p>
+      </div>
+    </div>
+
+    <form class="form-grid" (ngSubmit)="addClosure()">
+      <label class="field">
+        <span>Desde</span>
+        <input type="date" name="closureStart" [min]="today" [(ngModel)]="closureForm.startDate" required />
+      </label>
+      <label class="field">
+        <span>Hasta (opcional)</span>
+        <input type="date" name="closureEnd" [min]="closureForm.startDate" [(ngModel)]="closureForm.endDate" />
+      </label>
+      <label class="field wide">
+        <span>Motivo (lo verán los socios)</span>
+        <input name="closureReason" maxlength="120" placeholder="Ej. Vacaciones de verano" [(ngModel)]="closureForm.reason" />
+      </label>
+      <div class="form-actions"><button type="submit" class="btn btn-primary" [disabled]="savingClosure()">Añadir cierre</button></div>
+    </form>
+
+    @if (closures().length === 0) {
+      <p class="hint">No hay días cerrados próximamente.</p>
+    } @else {
+      <ul class="rows">
+        @for (closure of closures(); track closure.id) {
+          <li>
+            <span class="row-main">
+              <strong>{{ closureLabel(closure) }}</strong>
+              @if (closure.reason) {
+                <small>{{ closure.reason }}</small>
+              }
+            </span>
+            <button type="button" class="link-button danger" (click)="deleteClosure(closure)">Quitar</button>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <!-- CLASES SUSPENDIDAS -->
+  <section class="card">
+    <div class="card-heading">
+      <div>
+        <h2>Suspender clases</h2>
+        <p class="hint">Para un evento, mantenimiento de sala o una avería: las sesiones de esas horas quedan suspendidas.</p>
+      </div>
+    </div>
+
+    <form class="form-grid" (ngSubmit)="addBlock()">
+      <label class="field">
+        <span>Día</span>
+        <input type="date" name="blockDate" [min]="today" [(ngModel)]="blockForm.date" required />
+      </label>
+      <label class="field">
+        <span>De</span>
+        <input type="time" step="900" name="blockStart" [(ngModel)]="blockForm.start" required />
+      </label>
+      <label class="field">
+        <span>A</span>
+        <input type="time" step="900" name="blockEnd" [(ngModel)]="blockForm.end" required />
+      </label>
+      <label class="field wide">
+        <span>Motivo (solo lo ves tú)</span>
+        <input name="blockReason" maxlength="120" placeholder="Ej. Mantenimiento de la sala" [(ngModel)]="blockForm.reason" />
+      </label>
+      <div class="form-actions"><button type="submit" class="btn btn-primary" [disabled]="savingBlock()">Suspender</button></div>
+    </form>
+
+    @if (blocked().length === 0) {
+      <p class="hint">No hay clases suspendidas próximamente.</p>
+    } @else {
+      <ul class="rows">
+        @for (slot of blocked(); track slot.id) {
+          <li>
+            <span class="row-main">
+              <strong>{{ blockLabel(slot) }}</strong>
+              @if (slot.reason) {
+                <small>{{ slot.reason }}</small>
+              }
+            </span>
+            <button type="button" class="link-button danger" (click)="deleteBlock(slot)">Reanudar</button>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+  </div>
+}

@@ -1,0 +1,42 @@
+# PULSO: frontend
+
+Web de **PULSO**, la app de un gimnasio (proyecto de clase). Incluye la portada con el catálogo
+y el horario, las reservas por sesión, **Entrenar** (rutinas, registro de entrenos al estilo de las apps
+de gimnasio, historial con récords y recomendaciones de rutinas explicadas), el panel del socio
+(plan, reservas y valoraciones) y el panel de administración (clases, sesiones, rutinas y recomendador,
+socios, apertura, finanzas con cuotas y actividad).
+
+La API está en `../backend`. Su README explica el algoritmo y las cuentas de prueba (se entra con el correo).
+La guía de uso con capturas está en `../docs/Guia-de-uso-PULSO.pdf`.
+
+## Arrancar
+
+```bash
+npm ci
+npm start        # http://localhost:4300 (reenvía /api a http://localhost:8090)
+npm run build
+```
+
+## Pantallas
+
+| Ruta | Qué hay |
+|---|---|
+| `/` | Portada: la sugerencia de entrenamiento del socio, próximas sesiones con plazas, cómo ayuda la app a progresar, clases filtrables, horario semanal y tarifas (`#tarifas`) |
+| `/reservar` | Pública: dos modos, **clases del horario** y **clase particular** (`?modo=particular`: el socio elige actividad, día y una hora libre del monitor, con notas para él). Clases del horario: 14 días, filtros por formato (en grupo, grupo reducido, entrenamiento personal; `?formato=PERSONAL`), tipo, franja y «solo con plazas»; al confirmar enseña cuántas clases le quedan en su plan y la regla de cancelación; el login se pide al reservar (`?clase=ID&dia=AAAA-MM-DD`) |
+| `/login`, `/registro`, `/activar-cuenta` | Entrar con correo y contraseña; alta en un paso (nombre, correo, contraseña y teléfono opcional); activar una cuenta de recepción o recuperar la contraseña (`?modo=recuperar`) con un código que se muestra en pantalla |
+| `/bienvenida` | Socio: encuesta inicial (una pregunta por pantalla) tras registrarse; enseña su tipo de cliente y las rutinas del gimnasio ya adaptadas |
+| `/entrenar` | Socio (`?tab=` rutinas, recomendado, ejercicios, historial o perfil): sus rutinas y las del gimnasio, editor con la biblioteca de ejercicios, cambios sugeridos para sus rutinas (aplicar / descartar) y rutinas nuevas con motivos, volumen por semana, series por músculo, registro semanal con mapa muscular del cuerpo (delante y detrás), récords (1RM) con gráfica de progreso de cada ejercicio, repetir un entreno y perfil. El componente `shared/components/body-map` pinta el mapa (también en cada rutina, en el entreno en curso y en su resumen) con altura y peso (IMC) |
+| `/entrenar/entreno/:id` | Entreno en curso (`libre` o el id de la rutina): pesos rellenados con lo de la última vez, marcar series, temporizador de descanso, añadir ejercicios y resumen con récords. Se guarda en localStorage si se recarga |
+| `/panel` | Socio: próxima clase, su plan (clases que le quedan y cuota del mes), «Tu semana» (objetivo, racha, 12 semanas), reservas (cambiar de sesión, cancelar, añadir al calendario .ics), historial con estrellas y filtro «Por valorar» |
+| `/admin` | Admin. Menú lateral oscuro agrupado y plegable, búsqueda rápida con Ctrl + K (secciones, acciones y socios) (`?s=` resumen, reservas, socios, clases, sesiones, recomendador (pestaña «Rutinas»), apertura, finanzas o actividad): agenda por sesión, ocupación media de cada sesión, tabla de monitores (sesiones, horas, ocupación y faltas), plan y cuota en la ficha del socio, suspender clases o cerrar días (cancela solas las reservas afectadas sin gastar clase), socios en prueba o en riesgo de baja, **Finanzas** con las cuotas del mes y **Rutinas** (métricas, plantillas del gimnasio, parámetros y simulador) |
+
+## Código
+
+- `core/services/gym-api.ts`: tipos y llamadas a la API (`GymApi`).
+- `core/services/business.ts`: configuración del negocio (marca blanca): nombre, color (variables CSS), términos («WOD», «Atletas») y módulos; se carga al arrancar; no se edita desde la web (se configura en la tabla `business_settings`).
+- `core/config/gym-info.ts`: datos del gimnasio de ejemplo (`GYM_INFO`, ficticios).
+- `core/utils/calendar.ts`: exportar una clase a .ics.
+
+## Stack
+
+Angular 22 **zoneless** con componentes standalone y signals · TypeScript · CSS propio con variables.

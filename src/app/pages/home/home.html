@@ -1,0 +1,312 @@
+<!-- PORTADA -->
+<section class="hero">
+  <div class="hero-inner">
+    <div class="hero-copy">
+      <span class="hero-kicker">{{ typeLabels[business.settings().businessType] }}</span>
+      <h1 class="hero-title">
+        <app-brand class="hero-logo" />
+      </h1>
+      <p class="hero-lead">
+        {{ business.settings().tagline }}
+        @if (business.settings().moduleTraining) {
+          {{ 'Registra cada serie y {name} te dice cuándo subir peso, qué ejercicio cambiar y qué rutina te va mejor según tu cuerpo y lo que funciona a gente como tú.' | t: { name: business.name() } }}
+        }
+      </p>
+
+      <div class="hero-actions">
+        @if (isLoggedIn && !isAdmin) {
+          <a routerLink="/entrenar" class="button button-gold">{{ 'Ir a entrenar' | t }}</a>
+        } @else if (!isLoggedIn) {
+          <a routerLink="/registro" class="button button-gold">{{ 'Empieza gratis' | t }}</a>
+        }
+        @if (business.settings().moduleClasses) {
+          <a routerLink="/reservar" class="button button-glass">{{ 'Reservar' | t }} {{ business.lower(business.settings().classTerm) }}</a>
+        }
+      </div>
+
+      <span class="hero-status" [class.is-open]="hours.openStatus().open">
+        <span class="status-dot" aria-hidden="true"></span>
+        {{ hours.openStatus().label }}
+      </span>
+    </div>
+
+    <div class="hero-card" [attr.aria-hidden]="topPick() ? null : 'true'">
+      @if (topPick(); as pick) {
+        <!-- Socio con sesión: su sugerencia de entrenamiento de verdad -->
+        <div class="hero-card-head">
+          <span class="pill">{{ pick.label }}</span>
+          @if (pick.score) {
+            <span class="hero-card-score">{{ pick.score }}%</span>
+          }
+        </div>
+        <strong>{{ pick.title }}</strong>
+        <span class="hero-card-meta">{{ pick.meta }}</span>
+        <ul>
+          @for (reason of pick.reasons; track reason) {
+            <li><b>✓</b> {{ reason }}</li>
+          }
+        </ul>
+        <a routerLink="/entrenar" [queryParams]="{ tab: 'recomendado' }" class="hero-card-link">{{ 'Ver mis recomendaciones' | t }} →</a>
+      } @else {
+        <!-- Ejemplo para quien aún no tiene cuenta -->
+        <div class="hero-card-head">
+          <span class="pill">{{ 'Subir peso' | t }}</span>
+        </div>
+        <strong>{{ 'Sube Press de banca a 42,5 kg' | t }}</strong>
+        <span class="hero-card-meta">{{ 'Rutina Torso / Pierna' | t }}</span>
+        <ul>
+          <li><b>✓</b> {{ 'Las 2 últimas veces hiciste 10 repeticiones en todas las series' | t }}</li>
+          <li><b>✓</b> {{ 'Es el tope de tu rango: toca sobrecarga progresiva' | t }}</li>
+          <li><b>✓</b> {{ 'A socios parecidos les funcionó: +12 % de fuerza' | t }}</li>
+        </ul>
+      }
+      <svg class="hero-pulse" viewBox="0 0 400 80">
+        <path d="M0 40 H130 L150 8 L176 72 L198 20 L214 40 H400" />
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- PRÓXIMAS SESIONES -->
+@if (upcoming().length && business.settings().moduleClasses) {
+  <section class="upcoming" aria-labelledby="upcoming-title">
+    <div class="section-inner">
+      <div class="upcoming-head">
+        <h2 id="upcoming-title"><span class="live-dot" aria-hidden="true"></span>{{ 'Próximas sesiones' | t }}</h2>
+        <a routerLink="/reservar">{{ 'Ver todas' | t }} →</a>
+      </div>
+      <ul class="upcoming-list">
+        @for (session of upcoming(); track session.slotId + session.startTime) {
+          <li>
+            <a
+              class="upcoming-card"
+              [class.full]="session.free === 0"
+              routerLink="/reservar"
+              [queryParams]="{ clase: session.classId, dia: session.startTime.slice(0, 10) }"
+            >
+              <span class="upcoming-when">{{ whenLabel(session.startTime) }}</span>
+              <strong>{{ session.className }}</strong>
+              <span class="upcoming-meta">{{ session.coach }} · {{ session.room }}</span>
+              <span class="upcoming-bar" aria-hidden="true"><span [style.width.%]="fillPercent(session)"></span></span>
+              <span class="upcoming-free">
+                {{ session.free === 0 ? 'Completa' : session.free + (session.free === 1 ? ' plaza libre' : ' plazas libres') }}
+              </span>
+            </a>
+          </li>
+        }
+      </ul>
+    </div>
+  </section>
+}
+
+<!-- CÓMO FUNCIONA -->
+@if (business.settings().moduleTraining) {
+<section class="how" id="como-funciona" aria-labelledby="how-title">
+  <div class="section-inner">
+    <header class="section-header">
+      <span class="kicker">{{ 'Entrenador en el bolsillo' | t }}</span>
+      <h2 class="section-title" id="how-title">{{ 'Cómo te ayuda {name} a progresar' | t: { name: business.name() } }}</h2>
+    </header>
+
+    <ol class="how-steps">
+      <li appReveal>
+        <span class="how-number">1</span>
+        <h3>{{ 'Tu perfil y tu cuerpo' | t }}</h3>
+        <p>
+          {{ 'Objetivo, nivel, días disponibles, lesiones, altura y peso. Con eso te proponemos rutinas del gimnasio desde el primer día.' | t }}
+        </p>
+      </li>
+      <li appReveal [revealDelay]="80">
+        <span class="how-number">2</span>
+        <h3>{{ 'Cada serie que apuntas' | t }}</h3>
+        <p>
+          {{ 'Registras peso y repeticiones en el móvil. Si llegas al tope de tu rango, te decimos que subas peso; si te estancas, qué variante probar; si algo carga una lesión, por qué cambiarlo.' | t }}
+        </p>
+      </li>
+      <li appReveal [revealDelay]="160">
+        <span class="how-number">3</span>
+        <h3>{{ 'Mezcla con motivos' | t }}</h3>
+        <p>
+          {{ 'Para elegir rutina nueva combinamos tu perfil con lo que les funcionó a socios parecidos (constancia y fuerza ganada). Cuanto más entrenas, más pesa esa experiencia. Siempre con el motivo.' | t }}
+        </p>
+      </li>
+    </ol>
+  </div>
+</section>
+}
+
+<!-- CLASES -->
+@if (business.settings().moduleClasses) {
+<section class="classes" id="clases" aria-labelledby="classes-title">
+  <div class="section-inner">
+    <header class="section-header section-header-row">
+      <div>
+        <span class="kicker">{{ 'Catálogo' | t }}</span>
+        <h2 class="section-title" id="classes-title">{{ 'Nuestras clases' | t }}</h2>
+      </div>
+      <a routerLink="/reservar" class="text-link">{{ 'Ver sesiones y reservar' | t }}</a>
+    </header>
+
+    @if (categories().length > 1) {
+      <div class="filters" role="group" [attr.aria-label]="'Filtrar por tipo' | t">
+        <button type="button" [class.active]="category() === 'ALL'" (click)="category.set('ALL')">
+          {{ 'Todas' | t }}
+        </button>
+        @for (item of categories(); track item.key) {
+          <button type="button" [class.active]="category() === item.key" (click)="category.set(item.key)">
+            {{ item.label }}
+          </button>
+        }
+      </div>
+    }
+
+    @if (classes().length) {
+      <a class="personal-strip" routerLink="/reservar" [queryParams]="{ modo: 'particular' }">
+        <strong>¿Prefieres una clase particular?</strong>
+        <span>Elige la actividad, el día y la hora: solo salen los huecos en que el monitor está libre.</span>
+        <span class="personal-cta">Ver horas libres →</span>
+      </a>
+    }
+
+    @if (loading()) {
+      <p class="muted">{{ 'Cargando clases…' | t }}</p>
+    } @else if (classes().length === 0) {
+      <p class="muted">{{ 'No se han podido cargar las clases. ¿Está arrancado el servidor?' | t }}</p>
+    }
+
+    <div class="class-grid">
+      @for (item of visibleClasses(); track item.id) {
+        <article class="class-card" appReveal>
+          <header>
+            <span class="pill">{{ item.categoryLabel }}</span>
+            @if (item.format && item.format !== 'GRUPAL') {
+              <span class="pill pill-format">{{ item.format === 'PERSONAL' ? '1 a 1 o en pareja' : 'Grupo reducido' }}</span>
+            }
+            <span class="class-duration">{{ item.durationMinutes }} min</span>
+          </header>
+          <h3>{{ item.name }}</h3>
+          @if (item.description) {
+            <p>{{ item.description }}</p>
+          }
+          <dl>
+            <div>
+              <dt>{{ 'Intensidad' | t }}</dt>
+              <dd class="dots" [attr.aria-label]="item.intensity + ' de 5'">
+                @for (on of intensityDots(item.intensity); track $index) {
+                  <span [class.on]="on"></span>
+                }
+              </dd>
+            </div>
+            <div>
+              <dt>{{ 'Nivel' | t }}</dt>
+              <dd>{{ levelLabels[item.level] }}</dd>
+            </div>
+            <div>
+              <dt>{{ 'Sesiones' | t }}</dt>
+              <dd>{{ sessionsPerWeek(item.id) }} {{ 'por semana' | t }}</dd>
+            </div>
+          </dl>
+        </article>
+      }
+    </div>
+  </div>
+</section>
+}
+
+<!-- HORARIO SEMANAL -->
+@if (business.settings().moduleClasses) {
+<section class="timetable" id="horario" aria-labelledby="timetable-title">
+  <div class="section-inner">
+    <header class="section-header">
+      <span class="kicker">{{ 'Cada semana' | t }}</span>
+      <h2 class="section-title" id="timetable-title">{{ 'Horario de clases' | t }}</h2>
+    </header>
+
+    <div class="week">
+      @for (day of timetable(); track day.name) {
+        <div class="week-day">
+          <h3>{{ day.name | t }}</h3>
+          @for (slot of day.slots; track slot.id) {
+            <div class="week-slot">
+              <time>{{ slot.startTime.substring(0, 5) }}</time>
+              <strong>{{ slot.className }}</strong>
+              <span>{{ slot.coach }} · {{ slot.room }}</span>
+            </div>
+          } @empty {
+            <p class="muted">{{ 'Sin clases' | t }}</p>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</section>
+}
+
+<!-- TARIFAS -->
+@if (plans().length) {
+@if (business.settings().moduleFees) {
+<section class="pricing" id="tarifas" aria-labelledby="pricing-title">
+  <div class="section-inner">
+    <header class="section-header">
+      <span class="kicker">Sin matrícula ni permanencia</span>
+      <h2 class="section-title" id="pricing-title">Tarifas</h2>
+    </header>
+    <div class="plans">
+      @for (plan of plans(); track plan.id) {
+        <article class="plan" [class.featured]="plan.id === 'BONO_8'">
+          @if (plan.id === 'BONO_8') { <span class="plan-badge">El más elegido</span> }
+          <h3>{{ plan.label }}</h3>
+          <p class="plan-price">
+            @if (plan.monthlyPrice > 0) {
+              <strong>{{ plan.monthlyPrice | number: '1.0-0' }} €</strong><span>/mes</span>
+            } @else {
+              <strong>Gratis</strong>
+            }
+          </p>
+          <p class="plan-summary">{{ plan.summary }}</p>
+          @if (perClass(plan)) { <p class="plan-note">{{ perClass(plan) }}</p> }
+          @if (plan.id === 'PRUEBA') {
+            <a [routerLink]="isLoggedIn ? '/entrenar' : '/registro'" class="button button-gold">{{ isLoggedIn ? 'Ir a entrenar' : 'Empezar gratis' }}</a>
+          }
+        </article>
+      }
+    </div>
+    <p class="plans-foot">Todas las tarifas incluyen las {{ classes().length }} clases y la app para registrar tus rutinas. Cancela gratis hasta 2 horas antes; después, la clase cuenta en tu plan. Se pagan en recepción o domiciliadas.</p>
+  </div>
+</section>
+}
+}
+
+<!-- CONTACTO -->
+<section class="contact" id="contacto" aria-labelledby="contact-title">
+  <div class="section-inner contact-grid">
+    <div>
+      <span class="kicker">{{ 'Ven a entrenar' | t }}</span>
+      <h2 class="section-title" id="contact-title">{{ 'Dónde estamos' | t }}</h2>
+      @if (business.defaultBrand()) {
+        <p class="contact-note">
+        {{ 'PULSO es un proyecto académico: el gimnasio, la dirección y los datos de contacto son inventados.' | t }}
+      </p>
+      }
+      <address>{{ business.fullAddress() }}</address>
+      @if (business.settings().phone; as phone) {
+        <p>{{ 'Teléfono' | t }}: {{ phone }}</p>
+      }
+      @if (business.settings().email; as email) {
+        <p>{{ email }}</p>
+      }
+    </div>
+
+    <div>
+      <h3>{{ 'Horario de apertura' | t }}</h3>
+      <dl class="contact-hours">
+        @for (slot of hours.rows(); track slot.days) {
+          <div>
+            <dt>{{ slot.days }}</dt>
+            <dd>{{ slot.time }}</dd>
+          </div>
+        }
+      </dl>
+    </div>
+  </div>
+</section>

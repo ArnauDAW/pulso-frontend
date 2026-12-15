@@ -1,0 +1,91 @@
+:host {
+  display: block;
+}
+
+.grid-2 {
+  align-items: start;
+}
+
+.hours-row {
+  display: grid;
+  grid-template-columns: 130px 1fr 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--p-line-soft);
+}
+
+.hours-head {
+  padding-top: 0;
+  border-top: 0;
+  color: var(--p-muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.hours-row strong {
+  display: flex;
+  flex-direction: column;
+}
+
+.day-closed strong {
+  color: var(--p-muted);
+}
+
+.hours-row strong small {
+  font-weight: 500;
+}
+
+.shift {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shift input {
+  max-width: 128px;
+}
+
+.clear-shift {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--p-muted);
+  cursor: pointer;
+}
+
+.clear-shift:hover {
+  background: var(--p-red-tint);
+  color: var(--p-red);
+}
+
+.clear-shift app-icon {
+  width: 16px;
+  height: 16px;
+}
+
+form .form-actions {
+  margin-top: 8px;
+}
+
+.rows,
+form + .hint {
+  margin-top: 12px;
+}
+
+@media (max-width: 760px) {
+  .hours-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 14px 0;
+  }
+
+  .hours-head {
+    display: none;
+  }
+}
