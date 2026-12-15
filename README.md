@@ -30,6 +30,10 @@ npm run build
 | `/panel` | Socio: próxima clase, su plan (clases que le quedan y cuota del mes), «Tu semana» (objetivo, racha, 12 semanas), reservas (cambiar de sesión, cancelar, añadir al calendario .ics; en las de su grupo de entreno, «Voy», «No voy» o «Al final voy», con aviso de las que faltan por confirmar), historial con estrellas y filtro «Por valorar». Arriba de «Mis reservas», las **listas de espera** en las que está, con su puesto y «Salir de la lista» |
 | `/admin` | Admin. Menú lateral oscuro agrupado y plegable (empieza plegado en reservas, sesiones, grupos y finanzas para dejar sitio; se recuerda por página), calendario de día, semana (cabe entera en la pantalla), mes y año (mapa de calor; la ficha de cada sesión enseña quién está en la lista de espera), **Grupos** de entreno con respuestas de cada sesión, búsqueda rápida con Ctrl + K (secciones, acciones y socios) (`?s=` resumen, reservas, socios, clases, sesiones, grupos, recomendador (pestaña «Rutinas»), apertura, finanzas o actividad): agenda por sesión, ocupación media de cada sesión, tabla de monitores (sesiones, horas, ocupación y faltas), plan y cuota en la ficha del socio, suspender clases o cerrar días (cancela solas las reservas afectadas sin gastar clase), socios en prueba o en riesgo de baja, **Finanzas** con las cuotas del mes y **Rutinas** (métricas, plantillas del gimnasio, parámetros y simulador) |
 
+## App instalable (PWA)
+
+En producción la web se instala en el móvil como una app (manifiesto, iconos en `public/icons` y service worker de Angular, `ngsw-config.json`). En el móvil sale «Instala la app de PULSO» (botón en Android, instrucciones en iPhone) y, tras cada despliegue, «Hay una nueva versión de PULSO» con el botón Actualizar (`shared/components/app-prompts`). Con `ng serve` el service worker no se activa.
+
 ## Código
 
 - `core/services/gym-api.ts`: tipos y llamadas a la API (`GymApi`).

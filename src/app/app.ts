@@ -5,11 +5,12 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
 import { Header } from './shared/components/header/header';
 import { Footer } from './shared/components/footer/footer';
+import { AppPrompts } from './shared/components/app-prompts/app-prompts';
 import { Auth } from './core/services/auth';
 import { PublicHours } from './core/services/public-hours';
 
 @Component({
-  imports: [RouterOutlet, Header, Footer],
+  imports: [RouterOutlet, Header, Footer, AppPrompts],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',

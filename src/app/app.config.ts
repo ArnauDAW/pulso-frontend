@@ -1,8 +1,9 @@
-import { ApplicationConfig, ErrorHandler, LOCALE_ID, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { ApplicationConfig, ErrorHandler, LOCALE_ID, inject, isDevMode, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
 import localeEs from '@angular/common/locales/es';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { TitleStrategy, provideRouter, withInMemoryScrolling } from '@angular/router';
+import { provideServiceWorker } from '@angular/service-worker';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/services/auth.interceptor';
 import { ReportingErrorHandler } from './core/utils/error-reporter';
@@ -26,5 +27,10 @@ export const appConfig: ApplicationConfig = {
     // Nombre, colores, términos y módulos del negocio (los edita el admin en «Mi negocio»)
     provideAppInitializer(() => inject(Business).load()),
     { provide: TitleStrategy, useClass: BusinessTitleStrategy },
+    // App instalable: el service worker solo se activa en producción (ng serve no lo usa).
+    provideServiceWorker('ngsw-worker.js', {
+      enabled: !isDevMode(),
+      registrationStrategy: 'registerWhenStable:30000',
+    }),
   ],
 };
