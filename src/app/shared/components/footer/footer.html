@@ -2,8 +2,8 @@
   <footer class="footer">
     @let b = business.settings();
 
-    <!-- LLAMADA A EMPEZAR: franja de color con la línea de pulso de la marca -->
-    @if (b.moduleClasses) {
+    <!-- LLAMADA A EMPEZAR (solo para visitantes): franja de color con la línea de pulso de la marca -->
+    @if (b.moduleClasses && !auth.isAuthenticated()) {
       <section class="footer-cta" aria-labelledby="footer-cta-title">
         <svg class="footer-pulse" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
           <path d="M0 30 H520 L545 30 L560 6 L580 54 L598 18 L612 30 H1200"></path>
@@ -15,9 +15,7 @@
           </div>
           <div class="footer-cta-actions">
             <a routerLink="/reservar" class="footer-cta-main">{{ 'Reservar' | t }} {{ business.lower(b.classTerm) }}</a>
-            @if (!auth.isAuthenticated()) {
-              <a routerLink="/registro" class="footer-cta-alt">{{ 'Crear cuenta' | t }}</a>
-            }
+            <a routerLink="/registro" class="footer-cta-alt">{{ 'Crear cuenta' | t }}</a>
           </div>
         </div>
       </section>

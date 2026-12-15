@@ -726,18 +726,29 @@
   .group-ask {
     flex-wrap: wrap;
   }
+
+  /* El texto a lo ancho (menos el icono) y el botón debajo, a lo ancho */
+  .group-ask div {
+    flex: 1 1 calc(100% - 40px);
+  }
+
+  .group-ask .btn {
+    flex: 1 0 100%;
+  }
 }
 
+/* En bloque (no flex) para que el texto largo baje de línea entero */
 .next-visit-group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  display: block;
   margin: 10px 0 0;
   color: rgba(255, 255, 255, 0.72);
   font-size: 0.9rem;
 }
 
 .next-visit-group app-icon {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: -3px;
   width: 16px;
   height: 16px;
   color: var(--gold);
@@ -753,6 +764,12 @@
 
 /* En móvil estrecho la hora ocupa todo el ancho: sin línea de pulso */
 @media (max-width: 520px) {
+  .next-visit-class {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
   .next-visit {
     background:
       radial-gradient(circle at 100% 0%, rgba(255, 90, 54, 0.35) 0%, rgba(255, 90, 54, 0) 45%),

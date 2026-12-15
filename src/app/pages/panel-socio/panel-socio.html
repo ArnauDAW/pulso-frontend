@@ -145,7 +145,7 @@
                     @if (a.thisWeekDone >= a.goal) {
                       ¡Objetivo cumplido! Llevas {{ a.thisWeekDone }} clases esta semana.
                     } @else if (a.thisWeekDone + a.thisWeekBooked >= a.goal) {
-                      Vas bien: {{ a.thisWeekDone }} hechas y {{ a.thisWeekBooked }} reservadas. Si vas a todas, cumples tu objetivo.
+                      Vas bien: {{ a.thisWeekDone }} {{ a.thisWeekDone === 1 ? 'hecha' : 'hechas' }} y {{ a.thisWeekBooked }} {{ a.thisWeekBooked === 1 ? 'reservada' : 'reservadas' }}. Si vas a todas, cumples tu objetivo.
                     } @else {
                       Te faltan {{ a.goal - a.thisWeekDone - a.thisWeekBooked }} para tu objetivo de {{ a.goal }} clases.
                       <a routerLink="/reservar">Ver horario</a>
