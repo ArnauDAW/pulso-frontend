@@ -67,6 +67,8 @@ const FMT_FULL_DAY = new Intl.DateTimeFormat('es-ES', {
   month: 'long',
   year: 'numeric',
 });
+const FMT_MONTH_YEAR = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' });
+const FMT_MONTH_LONG = new Intl.DateTimeFormat('es-ES', { month: 'long' });
 const FMT_DAY_MONTH = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' });
 const FMT_DAY_MONTH_YEAR = new Intl.DateTimeFormat('es-ES', {
   day: 'numeric',
@@ -96,6 +98,9 @@ type AdminSection =
 const SECTIONS: AdminSection[] = [
   'resumen', 'reservas', 'socios', 'clases', 'sesiones', 'grupos', 'recomendador', 'apertura', 'actividad', 'finanzas', 'cuenta',
 ];
+
+/** Páginas anchas: el menú lateral empieza plegado para que quepa todo de un vistazo. */
+const WIDE_SECTIONS: ReadonlySet<AdminSection> = new Set(['reservas', 'sesiones', 'grupos', 'finanzas']);
 
 /** Alto de una hora en el calendario. */
 const HOUR_PX = 84;
@@ -301,7 +306,7 @@ export class PanelAdmin {
 
   // CALENDARIO DE RESERVAS
   // En el móvil no cabe la semana: se empieza por el día.
-  calendarView: 'day' | 'week' | 'list' = globalThis.innerWidth < 860 ? 'day' : 'week';
+  calendarView: CalendarView = globalThis.innerWidth < 860 ? 'day' : 'week';
   calendarDate = new Date();
   showBookingList = false;
   selectedCalendarBooking: BookingResponse | null = null;
@@ -346,16 +351,29 @@ export class PanelAdmin {
     });
   }
 
-  readonly hourPx = HOUR_PX;
+  /** Alto de la ventana: la semana se ajusta para verse entera sin desplazarse. */
+  private viewportHeight = globalThis.innerHeight || 900;
+
+  @HostListener('window:resize')
+  onWindowResize(): void {
+    this.viewportHeight = globalThis.innerHeight;
+    this.cdr.markForCheck();
+  }
+
+  /** Alto de una hora: lo que cabe en la pantalla, entre 34 y 84 px. */
+  get hourPx(): number {
+    const free = this.viewportHeight - 190;
+    return Math.max(34, Math.min(HOUR_PX, Math.floor(free / Math.max(1, this.calendarHours.length))));
+  }
 
   private minutesToTop(minutes: number): number {
-    return ((minutes - this.calendarHours[0] * 60) / 60) * HOUR_PX;
+    return ((minutes - this.calendarHours[0] * 60) / 60) * this.hourPx;
   }
 
   /** Franjas cerradas y horas bloqueadas de un día. */
   bandsForDay(date: Date): CalendarBand[] {
     const key = this.getLocalDateKey(date);
-    return this.memo('bands' + key, [this.schedule, this.calendarHours], () => {
+    return this.memo('bands' + key, [this.schedule, this.calendarHours, this.hourPx], () => {
       const schedule = this.schedule;
       if (!schedule) return [];
       const hours = this.calendarHours;
@@ -366,7 +384,7 @@ export class PanelAdmin {
         const start = Math.max(from, dayStart);
         const end = Math.min(to, dayEnd);
         if (end <= start) return;
-        bands.push({ top: this.minutesToTop(start), height: ((end - start) / 60) * HOUR_PX, label, blocked });
+        bands.push({ top: this.minutesToTop(start), height: ((end - start) / 60) * this.hourPx, label, blocked });
       };
 
       const closure = schedule.closures.find(
@@ -441,6 +459,8 @@ export class PanelAdmin {
       if (this.calendarView === 'day') {
         return FMT_FULL_DAY.format(days[0]);
       }
+      if (this.calendarView === 'month') return FMT_MONTH_YEAR.format(this.calendarDate);
+      if (this.calendarView === 'year') return String(this.calendarDate.getFullYear());
 
       const first = FMT_DAY_MONTH.format(days[0]);
 
@@ -450,13 +470,81 @@ export class PanelAdmin {
     });
   }
 
+  /** Semanas del mes (de lunes a domingo) con lo que pasa cada día. */
+  monthWeeks(month: Date = this.calendarDate): CalMonthDay[][] {
+    const key = month.getFullYear() + '-' + month.getMonth();
+    return this.memo('month' + key, [this._bookings, this.weeklySlots], () => {
+      const first = new Date(month.getFullYear(), month.getMonth(), 1);
+      const start = new Date(first);
+      start.setDate(1 - ((first.getDay() + 6) % 7));
+      const weeks: CalMonthDay[][] = [];
+      const cursor = new Date(start);
+      do {
+        const week: CalMonthDay[] = [];
+        for (let i = 0; i < 7; i++) {
+          const date = new Date(cursor);
+          const bookings = this.bookingsForDay(date);
+          const groups = [...new Set(bookings.map((b) => b.groupName).filter((g): g is string => !!g))];
+          week.push({
+            date,
+            key: this.getLocalDateKey(date),
+            inMonth: date.getMonth() === month.getMonth(),
+            bookings: bookings.length,
+            sessions: new Set(bookings.map((b) => b.classId + '|' + b.startTime.slice(11, 16))).size,
+            groups,
+          });
+          cursor.setDate(cursor.getDate() + 1);
+        }
+        weeks.push(week);
+      } while (cursor.getMonth() === month.getMonth());
+      return weeks;
+    });
+  }
+
+  /** Los 12 meses del año con sus días, el total de reservas y el día con más (para la escala de color). */
+  get yearMonths(): { date: Date; label: string; total: number; weeks: CalMonthDay[][] }[] {
+    const year = this.calendarDate.getFullYear();
+    return this.memo('year' + year, [this._bookings, this.weeklySlots], () =>
+      Array.from({ length: 12 }, (_, m) => {
+        const date = new Date(year, m, 1);
+        const weeks = this.monthWeeks(date);
+        const total = weeks.flat().filter((d) => d.inMonth).reduce((sum, d) => sum + d.bookings, 0);
+        return { date, label: FMT_MONTH_LONG.format(date), total, weeks };
+      }),
+    );
+  }
+
+  /** Reservas del día con más reservas del año: la escala del mapa de calor. */
+  get yearPeak(): number {
+    return this.memo('yearPeak' + this.calendarDate.getFullYear(), [this._bookings], () =>
+      Math.max(1, ...this.yearMonths.flatMap((m) => m.weeks.flat().filter((d) => d.inMonth).map((d) => d.bookings))),
+    );
+  }
+
+  heatLevel(bookings: number): number {
+    if (!bookings) return 0;
+    return Math.min(4, Math.ceil((bookings / this.yearPeak) * 4));
+  }
+
+  /** Socios del grupo que han confirmado (true) o aún no han respondido (null). */
+  groupAnswer(session: CalSession, answer: true | null): number {
+    return session.members.filter((m) => m.groupId && m.status !== 'CANCELLED' && (m.attendanceConfirmed ?? null) === answer).length;
+  }
+
+  openMonth(date: Date): void {
+    this.calendarDate = new Date(date);
+    this.setCalendarView('month');
+  }
+
   isToday(date: Date): boolean {
     return this.getLocalDateKey(date) === this.getLocalDateKey(new Date());
   }
 
   moveCalendar(direction: number): void {
     const next = new Date(this.calendarDate);
-    next.setDate(next.getDate() + direction * (this.calendarView === 'day' ? 1 : 7));
+    if (this.calendarView === 'month') next.setMonth(next.getMonth() + direction, 1);
+    else if (this.calendarView === 'year') next.setFullYear(next.getFullYear() + direction, 0, 1);
+    else next.setDate(next.getDate() + direction * (this.calendarView === 'day' ? 1 : 7));
     this.calendarDate = next;
     this.selectedCalendarBooking = null;
   }
@@ -466,7 +554,7 @@ export class PanelAdmin {
     this.selectedCalendarBooking = null;
   }
 
-  setCalendarView(view: 'day' | 'week' | 'list'): void {
+  setCalendarView(view: CalendarView): void {
     this.calendarView = view;
     this.showBookingList = view === 'list';
     this.selectedCalendarBooking = null;
@@ -494,7 +582,7 @@ export class PanelAdmin {
       const make = (classId: number, className: string, startTime: string, endTime: string, coach: string | null,
                     room: string | null, capacity: number | null, format: ClassFormat): CalSession => ({
         key: `${classId}|${startTime.slice(0, 16)}`, classId, className, startTime, endTime, coach, room, capacity, format,
-        members: [], confirmed: 0, completed: 0, noShow: 0, toClose: 0, lane: 0, lanes: 1,
+        members: [], confirmed: 0, completed: 0, noShow: 0, toClose: 0, groups: [], lane: 0, lanes: 1,
       });
       for (const slot of this.weeklySlots) {
         if (slot.dayOfWeek !== dow) continue;
@@ -515,6 +603,7 @@ export class PanelAdmin {
           sessions.set(k, session);
         }
         session.members.push(booking);
+        if (booking.groupName && !session.groups.includes(booking.groupName)) session.groups.push(booking.groupName);
         if (this.isAwaitingClosure(booking)) session.toClose++;
         else if (booking.status === 'CONFIRMED') session.confirmed++;
         else if (booking.status === 'COMPLETED') session.completed++;
@@ -542,11 +631,6 @@ export class PanelAdmin {
     });
   }
 
-  /** Plazas ocupadas (las que no se han cancelado). */
-  sessionTaken(session: CalSession): number {
-    return session.members.length;
-  }
-
   sessionFill(session: CalSession): number {
     if (!session.capacity) return 0;
     return Math.min(100, Math.round((session.members.length / session.capacity) * 100));
@@ -565,7 +649,7 @@ export class PanelAdmin {
 
   sessionHeight(session: CalSession): number {
     const minutes = Math.max(15, (new Date(session.endTime).getTime() - new Date(session.startTime).getTime()) / 60000);
-    return Math.max(30, (minutes / 60) * HOUR_PX - 3);
+    return Math.max(30, (minutes / 60) * this.hourPx - 3);
   }
 
   openSession(session: CalSession): void {
@@ -612,18 +696,6 @@ export class PanelAdmin {
     });
 
     return byDay.get(this.getLocalDateKey(date)) ?? [];
-  }
-
-  bookingTop(dateTime: string): number {
-    return this.minutesToTop(timeToMinutes(dateTime.substring(11)));
-  }
-
-  bookingHeight(booking: BookingResponse): number {
-    const start = new Date(booking.startTime).getTime();
-    const end = new Date(booking.endTime).getTime();
-    const duration = Math.max(15, (end - start) / 60000);
-
-    return Math.max(28, (duration / 60) * HOUR_PX - 3);
   }
 
   selectCalendarDate(date: Date): void {
@@ -698,11 +770,32 @@ export class PanelAdmin {
 
   // ----- Menú lateral plegable (se recuerda en el navegador) -----
 
-  sideCollapsed = localStorage.getItem('pulso_admin_side') === 'mini';
+  /**
+   * En las páginas con mucha información (calendario, horario, grupos, finanzas) el menú
+   * empieza plegado en iconos para dejar sitio; en las demás, abierto. Si el admin lo abre
+   * o lo pliega a mano, se recuerda para esa página.
+   */
+  private readonly sideChoices: Partial<Record<AdminSection, boolean>> = this.readSideChoices();
+
+  get sideCollapsed(): boolean {
+    return this.sideChoices[this.activeSection] ?? WIDE_SECTIONS.has(this.activeSection);
+  }
 
   toggleSide(): void {
-    this.sideCollapsed = !this.sideCollapsed;
-    localStorage.setItem('pulso_admin_side', this.sideCollapsed ? 'mini' : 'full');
+    this.sideChoices[this.activeSection] = !this.sideCollapsed;
+    try {
+      localStorage.setItem('pulso_admin_side_by_page', JSON.stringify(this.sideChoices));
+    } catch {
+      // Sin almacenamiento (modo privado): vale para esta visita
+    }
+  }
+
+  private readSideChoices(): Partial<Record<AdminSection, boolean>> {
+    try {
+      return JSON.parse(localStorage.getItem('pulso_admin_side_by_page') ?? '{}');
+    } catch {
+      return {};
+    }
   }
 
   // ----- Búsqueda rápida (Ctrl + K): ir a una sección, hacer una acción o abrir un socio -----
@@ -1333,15 +1426,6 @@ export class PanelAdmin {
       });
   }
 
-  /** Momento en que el sistema la completará si nadie la cierra antes. */
-  autoCompleteLabel(booking: BookingResponse): string {
-    // Las de hoy se completan a medianoche. Una de un día anterior solo puede
-    // seguir abierta si el servidor estuvo apagado: se completará al arrancar.
-    return this.getDateKey(booking.startTime) === this.getLocalDateKey(new Date())
-      ? 'Si no la cierras, se completará sola a las 00:00'
-      : 'Se completará automáticamente en breve';
-  }
-
   async closeBooking(booking: BookingResponse, result: 'COMPLETED' | 'NO_SHOW'): Promise<void> {
     const correction = this.canCorrect(booking);
     const allowed =
@@ -1490,11 +1574,6 @@ export class PanelAdmin {
   // GESTIÓN DE SOCIOS: NOMBRE, BLOQUEO Y ELIMINACIÓN
 
   processingClientId: number | null = null;
-
-  get newBookingClient(): AdminClient | null {
-    const id = this.newBookingForm.clientId;
-    return id === null ? null : (this.clients.find((c) => c.id === Number(id)) ?? null);
-  }
 
   /** Socios a los que se puede reservar reserva (los bloqueados no). */
   get bookableClients(): AdminClient[] {
@@ -2283,6 +2362,18 @@ function timeToMinutes(time: string): number {
 
 /** Una sesión de la agenda del resumen con los socios apuntados. */
 /** Una sesión del calendario: clase, hora, aforo y quién ha reservado. */
+type CalendarView = 'day' | 'week' | 'month' | 'year' | 'list';
+
+/** Un día en la vista de mes o de año. */
+interface CalMonthDay {
+  date: Date;
+  key: string;
+  inMonth: boolean;
+  bookings: number;
+  sessions: number;
+  groups: string[];
+}
+
 interface CalSession {
   key: string;
   classId: number;
@@ -2298,6 +2389,8 @@ interface CalSession {
   completed: number;
   noShow: number;
   toClose: number;
+  /** Grupos de entreno con plazas en esta sesión. */
+  groups: string[];
   /** Columna dentro del día cuando hay varias a la vez, y cuántas hay. */
   lane: number;
   lanes: number;

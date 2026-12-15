@@ -324,3 +324,8 @@
   width: 14px;
   height: 14px;
 }
+
+/* Todas las tarjetas a la misma altura (sin el margen de .card + .card) */
+.admin .card.group-card {
+  margin: 0;
+}

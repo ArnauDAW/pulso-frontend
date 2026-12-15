@@ -2251,3 +2251,272 @@ button.today-tile:hover {
 .admin .sheet-list {
   overflow-x: hidden;
 }
+
+/* Con el menú plegado, el botón para abrirlo se ve bien */
+.side.mini .side-toggle {
+  background: var(--side-hover);
+  color: #fff;
+}
+
+/* ───── Calendario: grupos, mes y año ───── */
+.cal-session.has-group {
+  box-shadow: inset 0 0 0 1.5px var(--gold);
+}
+
+.cal-group {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  overflow: hidden;
+  color: var(--gold-text);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cal-group app-icon,
+.sc-group app-icon,
+.md-group app-icon,
+.sheet-group app-icon {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+/* Compacta: solo el icono del grupo, en la esquina */
+.cal-session.compact .cal-group {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  font-size: 0;
+}
+
+.sc-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--p-gold-tint);
+  color: var(--gold-text);
+}
+
+.sheet-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--p-gold-tint);
+  color: var(--gold-text);
+  font-size: 0.85rem;
+}
+
+.row-group {
+  color: #a36b12;
+  font-weight: 700;
+}
+
+.row-group.yes {
+  color: #3f7f55;
+}
+
+.cal-month {
+  display: grid;
+  padding: 10px;
+}
+
+.month-head,
+.month-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.month-head span {
+  padding: 4px 8px;
+  color: var(--p-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.month-week {
+  margin-top: 6px;
+}
+
+.month-day {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  min-height: clamp(64px, calc((100dvh - 290px) / 6), 120px);
+  padding: 7px 8px;
+  border: 1px solid var(--p-line);
+  border-radius: 12px;
+  background: var(--p-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.month-day:hover {
+  border-color: var(--gold);
+}
+
+.month-day.out {
+  opacity: 0.4;
+}
+
+.month-day.busy {
+  background: #fbfbfd;
+}
+
+.month-day.today strong {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--gold);
+  color: #fff;
+}
+
+.md-count {
+  color: var(--p-muted);
+  font-size: 0.72rem;
+}
+
+.md-count b {
+  color: var(--p-text);
+}
+
+.md-group {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  padding: 1px 6px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--p-gold-tint);
+  color: var(--gold-text);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.md-more {
+  color: var(--p-muted);
+  font-size: 0.7rem;
+}
+
+.year-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.year-month {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.year-month:hover {
+  border-color: var(--gold);
+}
+
+.ym-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ym-head small {
+  color: var(--p-muted);
+  font-size: 0.72rem;
+}
+
+.ym-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+
+.ym-days i,
+.heat-legend i {
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: #eef0f3;
+}
+
+.heat-legend i {
+  width: 12px;
+}
+
+.ym-days i.out {
+  background: none;
+}
+
+.ym-days i.today {
+  outline: 2px solid var(--p-text);
+  outline-offset: -1px;
+}
+
+[data-heat="1"] {
+  background: color-mix(in srgb, var(--gold) 22%, #fff) !important;
+}
+
+[data-heat="2"] {
+  background: color-mix(in srgb, var(--gold) 45%, #fff) !important;
+}
+
+[data-heat="3"] {
+  background: color-mix(in srgb, var(--gold) 70%, #fff) !important;
+}
+
+[data-heat="4"] {
+  background: var(--gold) !important;
+}
+
+.heat-legend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (max-width: 640px) {
+  .month-day {
+    min-height: 54px;
+    padding: 4px;
+  }
+
+  .md-count,
+  .md-group,
+  .md-more {
+    display: none;
+  }
+}
+
+.admin .year-grid > .year-month {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-width: 0;
+  margin: 0;
+}
+
+.admin .ym-days {
+  width: 100%;
+  min-width: 0;
+}

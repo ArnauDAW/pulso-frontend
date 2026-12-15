@@ -332,6 +332,8 @@
           <div class="segmented" role="group" aria-label="Vista del calendario">
             <button type="button" [class.active]="calendarView === 'day'" (click)="setCalendarView('day')">Día</button>
             <button type="button" [class.active]="calendarView === 'week'" (click)="setCalendarView('week')">Semana</button>
+            <button type="button" [class.active]="calendarView === 'month'" (click)="setCalendarView('month')">Mes</button>
+            <button type="button" [class.active]="calendarView === 'year'" (click)="setCalendarView('year')">Año</button>
             <button type="button" [class.active]="calendarView === 'list'" (click)="setCalendarView('list')">Lista</button>
           </div>
           <ng-container [ngTemplateOutlet]="refreshBookings" />
@@ -395,6 +397,7 @@
                       class="cal-session"
                       [class.compact]="session.lanes > 1 || sessionHeight(session) < 56"
                       [attr.data-tone]="sessionTone(session)"
+                      [class.has-group]="session.groups.length > 0"
                       [style.top.px]="sessionTop(session)"
                       [style.height.px]="sessionHeight(session)"
                       [style.left]="'calc(' + (session.lane * 100) / session.lanes + '% + 2px)'"
@@ -404,6 +407,9 @@
                     >
                       <strong>{{ session.className }}</strong>
                       <span class="num">{{ formatTime(session.startTime) }}</span>
+                      @if (session.groups.length) {
+                        <span class="cal-group"><app-icon name="users" />{{ session.groups.join(', ') }}</span>
+                      }
                       <span class="cal-fill"><i [style.width.%]="sessionFill(session)"></i></span>
                       <span class="cal-count num">
                         @if (session.format === 'PERSONAL') {1 a 1 · }{{ session.members.length }}{{ session.capacity ? '/' + session.capacity : '' }}
@@ -430,6 +436,9 @@
                     {{ session.className }}
                     @if (session.format !== 'GRUPAL') {
                       <em class="sc-format">{{ session.format === 'PERSONAL' ? 'Personal' : 'Reducido' }}</em>
+                    }
+                    @for (group of session.groups; track group) {
+                      <em class="sc-format sc-group"><app-icon name="users" />{{ group }}</em>
                     }
                   </strong>
                   <small>{{ session.coach || 'Sin monitor' }}{{ session.room ? ' · ' + session.room : '' }}</small>
@@ -459,6 +468,61 @@
               </div>
             }
           </section>
+        }
+
+        <!-- MES: cada día con sus reservas y los grupos que entrenan -->
+        @if (calendarView === 'month') {
+          <section class="card cal-month">
+            <div class="month-head">
+              @for (name of ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']; track name) {
+                <span>{{ name }}</span>
+              }
+            </div>
+            @for (week of monthWeeks(); track week[0].key) {
+              <div class="month-week">
+                @for (day of week; track day.key) {
+                  <button type="button" class="month-day" [class.out]="!day.inMonth" [class.today]="isToday(day.date)"
+                    [class.busy]="day.bookings > 0" (click)="selectCalendarDate(day.date)"
+                    [attr.aria-label]="day.date.getDate() + ': ' + day.bookings + ' reservas'">
+                    <strong class="num">{{ day.date.getDate() }}</strong>
+                    @if (day.bookings) {
+                      <span class="md-count"><b class="num">{{ day.bookings }}</b> reservas · {{ day.sessions }} ses.</span>
+                    }
+                    @for (group of day.groups.slice(0, 2); track group) {
+                      <span class="md-group"><app-icon name="users" />{{ group }}</span>
+                    }
+                    @if (day.groups.length > 2) {
+                      <span class="md-more">+{{ day.groups.length - 2 }} grupos</span>
+                    }
+                  </button>
+                }
+              </div>
+            }
+          </section>
+        }
+
+        <!-- AÑO: mapa de calor de reservas por día -->
+        @if (calendarView === 'year') {
+          <section class="year-grid">
+            @for (month of yearMonths; track month.label) {
+              <button type="button" class="card year-month" (click)="openMonth(month.date)">
+                <span class="ym-head"><strong class="first-upper">{{ month.label }}</strong><small class="num">{{ month.total }} reservas</small></span>
+                <span class="ym-days">
+                  @for (week of month.weeks; track week[0].key) {
+                    @for (day of week; track day.key) {
+                      <i [attr.data-heat]="day.inMonth ? heatLevel(day.bookings) : null" [class.out]="!day.inMonth"
+                        [class.today]="isToday(day.date)" [title]="day.inMonth ? day.date.getDate() + ': ' + day.bookings + ' reservas' : ''"></i>
+                    }
+                  }
+                </span>
+              </button>
+            }
+          </section>
+          <div class="cal-foot">
+            <div class="legend heat-legend">
+              <span>Menos</span><i data-heat="0"></i><i data-heat="1"></i><i data-heat="2"></i><i data-heat="3"></i><i data-heat="4"></i><span>Más reservas</span>
+            </div>
+          </div>
         }
 
         @if (calendarView === 'week') {
@@ -791,6 +855,12 @@
         <span><strong class="num">{{ session.noShow }}</strong><small>faltas</small></span>
       </div>
       <span class="cal-fill big"><i [style.width.%]="sessionFill(session)"></i></span>
+      @if (session.groups.length) {
+        <p class="sheet-group">
+          <app-icon name="users" />Grupo {{ session.groups.join(', ') }}:
+          <b>{{ groupAnswer(session, true) }}</b> confirman, <b>{{ groupAnswer(session, null) }}</b> sin responder
+        </p>
+      }
 
       <ul class="rows sheet-list">
         @for (booking of session.members; track booking.id) {
@@ -1419,6 +1489,9 @@
       <strong>{{ booking.clientName }}</strong>
       <small>
         {{ booking.className }}{{ booking.coach ? ' · ' + booking.coach : '' }}{{ booking.notes ? ' · ' + booking.notes : '' }}
+        @if (booking.groupName) {
+          · <span class="row-group" [class.yes]="booking.attendanceConfirmed">grupo: {{ booking.attendanceConfirmed ? 'confirma' : 'sin responder' }}</span>
+        }
       </small>
     </button>
     @if (day || status) {
