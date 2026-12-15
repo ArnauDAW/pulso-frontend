@@ -1,4 +1,5 @@
 import { TranslatePipe } from '../../core/i18n/i18n';
+import { AuthPanel } from '../../shared/components/auth-panel/auth-panel';
 import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -13,7 +14,7 @@ import { refreshView } from '../../core/utils/refresh-view';
  */
 @Component({
   selector: 'app-activar-cuenta',
-  imports: [TranslatePipe, FormsModule, RouterLink],
+  imports: [TranslatePipe, FormsModule, RouterLink, AuthPanel],
   templateUrl: './activar-cuenta.html',
   styleUrl: '../auth-shared.css',
 })

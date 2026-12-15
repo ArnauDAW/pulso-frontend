@@ -1,4 +1,5 @@
 import { TranslatePipe } from '../../core/i18n/i18n';
+import { AuthPanel } from '../../shared/components/auth-panel/auth-panel';
 import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -9,7 +10,7 @@ import { refreshView } from '../../core/utils/refresh-view';
 /** Alta en un solo paso: nombre, correo y contraseña. El teléfono es opcional. */
 @Component({
   selector: 'app-registro',
-  imports: [TranslatePipe, FormsModule, RouterLink],
+  imports: [TranslatePipe, FormsModule, RouterLink, AuthPanel],
   templateUrl: './registro.html',
   styleUrl: '../auth-shared.css',
 })
