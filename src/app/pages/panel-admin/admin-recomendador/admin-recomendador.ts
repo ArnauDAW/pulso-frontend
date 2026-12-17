@@ -14,6 +14,7 @@ import {
   RecommenderMetrics,
   RecommenderSettings,
   Routine,
+  RoutineAdjustment,
   RoutineRequest,
   SportProfile,
   TrainingRecommendations,
@@ -22,8 +23,8 @@ import {
 import { RoutineEditor } from '../../entrenar/routine-editor';
 
 /**
- * Rutinas y recomendador: métricas (rutinas, entrenos, sugerencias aceptadas), plantillas
- * del gimnasio, parámetros del algoritmo y «¿qué vería este socio?» con simulador de α.
+ * Rutinas: plantillas del gimnasio, las rutinas de cada socio (aplicarle cambios y ponerle
+ * rutinas nuevas), métricas y, plegados, los parámetros del recomendador y el simulador de α.
  */
 @Component({
   selector: 'app-admin-recomendador',
@@ -53,14 +54,21 @@ export class AdminRecomendador implements OnInit {
   readonly editingTemplate = signal<Routine | 'new' | null>(null);
   readonly templateMessage = signal<{ ok: boolean; text: string } | null>(null);
 
-  // Explicar a un socio
+  // Rutinas de un socio
   readonly clients = signal<AdminClient[]>([]);
   clientSearch = '';
+  private searchTimer: ReturnType<typeof setTimeout> | null = null;
   readonly selectedClient = signal<AdminClient | null>(null);
   readonly clientRecs = signal<TrainingRecommendations | null>(null);
   readonly clientProfile = signal<SportProfile | null>(null);
   readonly clientRoutines = signal<Routine[]>([]);
   readonly loadingClient = signal(false);
+  readonly activeRoutines = computed(() => this.clientRoutines().filter((r) => r.active));
+  readonly archivedRoutines = computed(() => this.clientRoutines().filter((r) => !r.active));
+  /** Lo que se está guardando (clave del cambio, 't' + plantilla o 'r' + rutina) para bloquear botones. */
+  readonly busyKey = signal<string | null>(null);
+  readonly memberMessage = signal<{ ok: boolean; text: string } | null>(null);
+  otherTemplate: number | null = null;
 
   // Simulador: otro α base solo para este socio, sin guardar
   readonly simAlpha = signal<number | null>(null);
@@ -177,7 +185,7 @@ export class AdminRecomendador implements OnInit {
     });
   }
 
-  // ---------- Explicar a un socio ----------
+  // ---------- Rutinas de un socio ----------
 
   searchClients(): void {
     this.api.getAdminClients(this.clientSearch).subscribe({
@@ -185,9 +193,31 @@ export class AdminRecomendador implements OnInit {
     });
   }
 
-  explain(clientId: number): void {
+  /** Busca mientras se escribe, sin lanzar una petición por tecla. */
+  onClientSearch(): void {
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.searchClients(), 250);
+  }
+
+  clearClient(): void {
+    this.resetSimulation();
+    this.selectedClient.set(null);
+    this.clientRecs.set(null);
+    this.clientProfile.set(null);
+    this.clientRoutines.set([]);
+    this.memberMessage.set(null);
+    this.otherTemplate = null;
+  }
+
+  /** refresh=true tras un cambio: recalcula sin vaciar lo que se ve ni el aviso. */
+  explain(clientId: number, refresh = false): void {
     this.resetSimulation();
     this.loadingClient.set(true);
+    if (!refresh) {
+      this.clientRecs.set(null);
+      this.memberMessage.set(null);
+      this.otherTemplate = null;
+    }
     const known = this.clients().find((c) => c.id === clientId);
     if (known) this.selectedClient.set(known);
     forkJoin({
@@ -208,6 +238,109 @@ export class AdminRecomendador implements OnInit {
         this.error.set('No se han podido calcular las recomendaciones de ese socio.');
       },
     });
+  }
+
+  applyChange(change: RoutineAdjustment): void {
+    const client = this.selectedClient();
+    if (!client || this.busyKey()) return;
+    this.busyKey.set(change.key);
+    this.api.applyClientSuggestion(client.id, change.key).subscribe({
+      next: () => this.afterChange(client.id, `Aplicado en «${change.routineName}»: ${change.title}.`),
+      error: (error: HttpErrorResponse) => this.failChange(error, 'No se ha podido aplicar el cambio.'),
+    });
+  }
+
+  dismissChange(change: RoutineAdjustment): void {
+    const client = this.selectedClient();
+    if (!client || this.busyKey()) return;
+    this.busyKey.set(change.key);
+    this.api.dismissClientSuggestion(client.id, change.key).subscribe({
+      next: () => this.afterChange(client.id, 'Descartado. No se le volverá a proponer en 30 días.'),
+      error: (error: HttpErrorResponse) => this.failChange(error, 'No se ha podido descartar.'),
+    });
+  }
+
+  /** Aplica uno detrás de otro (cada cambio se recalcula en el servidor antes de aplicarse). */
+  applyAll(): void {
+    const client = this.selectedClient();
+    const changes = this.clientRecs()?.adjustments ?? [];
+    if (!client || this.busyKey() || changes.length === 0) return;
+    this.busyKey.set('all');
+    let done = 0;
+    const next = (i: number): void => {
+      if (i >= changes.length) {
+        this.afterChange(client.id, done === changes.length
+          ? `Aplicados los ${done} cambios en sus rutinas.`
+          : `Aplicados ${done} de ${changes.length} cambios: el resto ya no hacía falta.`);
+        return;
+      }
+      this.api.applyClientSuggestion(client.id, changes[i].key).subscribe({
+        next: () => { done++; next(i + 1); },
+        error: () => next(i + 1),
+      });
+    };
+    next(0);
+  }
+
+  assign(templateId: number, name: string, recommended: boolean): void {
+    const client = this.selectedClient();
+    if (!client || this.busyKey()) return;
+    this.busyKey.set('t' + templateId);
+    this.api.assignTemplateToClient(client.id, templateId, recommended).subscribe({
+      next: () => {
+        this.otherTemplate = null;
+        this.afterChange(client.id, `${client.name} ya tiene «${name}» en su app, adaptada a su nivel.`);
+      },
+      error: (error: HttpErrorResponse) => this.failChange(error, 'No se ha podido poner la rutina.'),
+    });
+  }
+
+  assignOther(): void {
+    const template = this.templates().find((t) => t.id === this.otherTemplate);
+    if (template) this.assign(template.id, template.name, false);
+  }
+
+  setRoutineActive(routine: Routine, active: boolean): void {
+    const client = this.selectedClient();
+    if (!client || this.busyKey()) return;
+    this.busyKey.set('r' + routine.id);
+    this.api.setClientRoutineActive(client.id, routine.id, active).subscribe({
+      next: () => this.afterChange(client.id, active
+        ? `«${routine.name}» vuelve a estar en sus rutinas.`
+        : `«${routine.name}» quitada. La puedes volver a poner cuando quieras.`),
+      error: (error: HttpErrorResponse) => this.failChange(error, 'No se ha podido cambiar la rutina.'),
+    });
+  }
+
+  private afterChange(clientId: number, text: string): void {
+    this.busyKey.set(null);
+    this.memberMessage.set({ ok: true, text });
+    this.explain(clientId, true);
+    this.loadMetrics();
+  }
+
+  private failChange(error: HttpErrorResponse, fallback: string): void {
+    this.busyKey.set(null);
+    this.memberMessage.set({ ok: false, text: error.error?.message ?? fallback });
+  }
+
+  hasTemplate(templateId: number): boolean {
+    return this.activeRoutines().some((r) => r.templateId === templateId);
+  }
+
+  fitLabel(score: number): string {
+    return score >= 0.75 ? 'Le encaja muy bien' : score >= 0.55 ? 'Le encaja bien' : 'Le puede servir';
+  }
+
+  lastWorkoutText(routine: Routine): string {
+    if (!routine.lastWorkoutAt) return 'aún no la ha usado';
+    const days = Math.floor((Date.now() - new Date(routine.lastWorkoutAt).getTime()) / 86400000);
+    const when = days <= 0 ? 'hoy' : days === 1 ? 'ayer' : `hace ${days} días`;
+    return `${routine.workouts} entrenos, el último ${when}`;
+  }
+
+  initials(name: string): string {
+    return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
   }
 
   onSimAlpha(value: number): void {
@@ -262,8 +395,6 @@ export class AdminRecomendador implements OnInit {
     if (profile.injuries?.length) parts.push('lesión: ' + profile.injuries.map((z) => ZONE_LABELS[z].toLowerCase()).join(', '));
     return parts.join(' · ');
   }
-
-  routineLabel = (r: Routine): string => r.name + (r.active ? '' : ' (archivada)');
 
   /** Curva α(n) para un SVG de 300×110. */
   curvePath(): string {

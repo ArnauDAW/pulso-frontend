@@ -12,7 +12,9 @@
   gap: var(--p-gap);
 }
 
+/* En la rejilla todos los días empiezan a la misma altura */
 .day-card {
+  margin: 0 !important;
   padding: 16px;
 }
 
@@ -208,4 +210,33 @@
   display: inline;
   margin: 0;
   font-size: inherit;
+}
+
+/* Números del horario y monitores: plegados debajo del horario */
+.more-stats {
+  margin-top: 18px;
+}
+
+.more-stats > summary {
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.more-stats[open] > summary {
+  margin-bottom: 16px;
+}
+
+/* Grupo fijo que entrena en la sesión */
+.slot-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--gold-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.slot-group app-icon {
+  width: 13px;
+  height: 13px;
 }

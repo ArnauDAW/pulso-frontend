@@ -10,6 +10,7 @@ import {
   ClassSlotRequest,
   GymClass,
   GymApi,
+  TrainingGroup,
   ClassFormat, FORMAT_DEFAULT_CAPACITY, FORMAT_LABELS, FORMAT_MAX_CAPACITY } from '../../../core/services/gym-api';
 
 const DAY_NAMES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
@@ -68,6 +69,16 @@ export class AdminSesiones implements OnInit {
     return percent >= 85 ? 'high' : percent >= 50 ? 'mid' : 'low';
   }
   readonly classes = signal<GymClass[]>([]);
+  /** Grupos fijos activos: cada sesión enseña los que entrenan en ella. */
+  readonly groups = signal<TrainingGroup[]>([]);
+  readonly groupsBySlot = computed(() => {
+    const map = new Map<number, string[]>();
+    for (const group of this.groups()) {
+      if (!group.active) continue;
+      for (const slot of group.slots) map.set(slot.id, [...(map.get(slot.id) ?? []), group.name]);
+    }
+    return map;
+  });
   readonly loading = signal(true);
   readonly error = signal('');
   readonly message = signal('');
@@ -127,9 +138,11 @@ export class AdminSesiones implements OnInit {
       slots: this.api.getWeeklyClasses(),
       classes: this.api.getAdminClasses(),
       occupancy: this.api.getSlotOccupancy(4).pipe(catchError(() => of([] as SlotOccupancy[]))),
+      groups: this.api.getGroups().pipe(catchError(() => of([] as TrainingGroup[]))),
     }).subscribe({
-      next: ({ slots, classes, occupancy }) => {
+      next: ({ slots, classes, occupancy, groups }) => {
         this.slots.set(slots);
+        this.groups.set(groups);
         this.occupancy.set(new Map(occupancy.map((o) => [o.slotId, o])));
         this.classes.set(classes.filter((c) => c.active !== false));
         this.loading.set(false);

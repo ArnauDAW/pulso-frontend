@@ -1,6 +1,6 @@
 import { Icon } from '../../../shared/panel/icon';
 import { Dialogs } from '../../../shared/panel/dialogs';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { forkJoin } from 'rxjs';
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -23,7 +23,6 @@ import {
   PeriodRange,
   StatisticsPeriod,
   formatPrice,
-  isActive,
   isInRange,
   periodRange,
   roundMoney,
@@ -108,6 +107,8 @@ export class AdminFinanzas {
 
   readonly bookings = input<BookingResponse[]>([]);
   readonly loading = input(false);
+  /** Pestaña con la que se abre (desde Inicio: «cuotas»). */
+  readonly startTab = input<string | null>(null);
 
   readonly formatPrice = formatPrice;
   readonly categoryOptions = Object.entries(EXPENSE_CATEGORY_LABELS) as [ExpenseCategory, string][];
@@ -214,6 +215,13 @@ export class AdminFinanzas {
     const period = this.period();
     return period === 'custom' ? 0 : (this.goals()[period] ?? 0);
   });
+  /** Lo que se está escribiendo (null: lo guardado). Se guarda con el botón. */
+  readonly goalDraft = signal<number | null>(null);
+  readonly goalDirty = computed(() => {
+    const draft = this.goalDraft();
+    return draft !== null && (Number(draft) || 0) !== this.goal();
+  });
+  readonly goalMessage = signal('');
 
   // ESTADÍSTICAS
 
@@ -243,16 +251,6 @@ export class AdminFinanzas {
   readonly monthlyRecurring = computed(() => this.monthFees()?.expected ?? 0);
 
   readonly payingMembers = computed(() => this.monthFees()?.rows.length ?? 0);
-
-  readonly forecastCount = computed(() => this.periodBookings().filter(isActive).length);
-
-  readonly cancelledCount = computed(
-    () => this.periodBookings().filter((item) => item.status === 'CANCELLED').length,
-  );
-
-  readonly noShowCount = computed(
-    () => this.periodBookings().filter((item) => item.status === 'NO_SHOW').length,
-  );
 
   /** Cuota media de los socios que pagan. */
   readonly averageFee = computed(() =>
@@ -428,17 +426,6 @@ export class AdminFinanzas {
   readonly exportingQuarter = signal(false);
   readonly quarterExportNote = signal('');
 
-  /** Los que más entrenan en el periodo. */
-  readonly topClients = computed(() => {
-    const totals = new Map<number, { name: string; count: number }>();
-    for (const item of this.completed()) {
-      const entry = totals.get(item.clientId) ?? { name: item.clientName, count: 0 };
-      entry.count++;
-      totals.set(item.clientId, entry);
-    }
-    return [...totals.values()].sort((a, b) => b.count - a.count).slice(0, 5);
-  });
-
   /** Socios que pagan cuota necesarios para cubrir los gastos del periodo, con la cuota media. */
   readonly breakEvenMembers = computed(() =>
     this.averageFee() > 0 ? Math.ceil(this.expensesTotal() / this.averageFee()) : null,
@@ -510,6 +497,13 @@ export class AdminFinanzas {
   });
 
   constructor() {
+    effect(() => {
+      const start = this.startTab();
+      if (start === 'resumen' || start === 'cuotas' || start === 'gastos' || start === 'gestoria') {
+        this.tab.set(start);
+        if (start === 'cuotas') this.feeFilter.set('pending');
+      }
+    });
     this.loadExpenses();
     this.loadRecurring();
     this.loadFees();
@@ -519,6 +513,8 @@ export class AdminFinanzas {
   // PERIODO
 
   setPeriod(period: FinancePeriod): void {
+    this.goalDraft.set(null);
+    this.goalMessage.set('');
     if (period === 'custom') {
       // Se parte de lo que se estaba viendo
       const { start, end } = this.range();
@@ -945,6 +941,19 @@ export class AdminFinanzas {
   }
 
   // OBJETIVO
+
+  saveGoal(): void {
+    if (!this.goalDirty()) return;
+    this.setGoal(this.goalDraft());
+    this.goalDraft.set(null);
+    this.goalMessage.set(this.goal() > 0 ? `Objetivo guardado: ${formatPrice(this.goal())} por ${this.periodName()}.` : 'Objetivo quitado.');
+  }
+
+  clearGoal(): void {
+    this.setGoal(null);
+    this.goalDraft.set(null);
+    this.goalMessage.set('Objetivo quitado.');
+  }
 
   setGoal(value: number | string | null): void {
     const period = this.period();

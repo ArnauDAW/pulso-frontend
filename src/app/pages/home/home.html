@@ -77,70 +77,60 @@
   }
 </section>
 
-<!-- PRÓXIMAS SESIONES -->
-@if (upcoming().length && business.settings().moduleClasses) {
-  <section class="upcoming" aria-labelledby="upcoming-title">
-    <div class="section-inner">
-      <div class="upcoming-head">
-        <h2 id="upcoming-title"><span class="live-dot" aria-hidden="true"></span>{{ 'Próximas sesiones' | t }}</h2>
-        <a routerLink="/reservar">{{ 'Ver todas' | t }} →</a>
-      </div>
-      <ul class="upcoming-list">
-        @for (session of upcoming(); track session.slotId + session.startTime) {
-          <li>
-            <a
-              class="upcoming-card"
-              [class.full]="session.free === 0"
-              routerLink="/reservar"
-              [queryParams]="{ clase: session.classId, dia: session.startTime.slice(0, 10) }"
-            >
-              <span class="upcoming-when">{{ whenLabel(session.startTime) }}</span>
-              <strong>{{ session.className }}</strong>
-              <span class="upcoming-meta">{{ session.coach }} · {{ session.room }}</span>
-              <span class="upcoming-bar" aria-hidden="true"><span [style.width.%]="fillPercent(session)"></span></span>
-              <span class="upcoming-free">
-                {{ session.free === 0 ? 'Completa' : session.free + (session.free === 1 ? ' plaza libre' : ' plazas libres') }}
-              </span>
-            </a>
-          </li>
-        }
-      </ul>
-    </div>
-  </section>
-}
-
-<!-- CÓMO FUNCIONA -->
-@if (business.settings().moduleTraining) {
-<section class="how" id="como-funciona" aria-labelledby="how-title">
+<!-- HORARIO: el día de hoy primero, con las plazas libres de esta semana -->
+@if (business.settings().moduleClasses) {
+<section class="timetable" id="horario" aria-labelledby="timetable-title">
   <div class="section-inner">
-    <header class="section-header">
-      <span class="kicker">{{ 'Entrenador en el bolsillo' | t }}</span>
-      <h2 class="section-title" id="how-title">{{ 'Cómo te ayuda {name} a progresar' | t: { name: business.name() } }}</h2>
+    <header class="section-header section-header-row">
+      <div>
+        <span class="kicker">{{ 'Esta semana' | t }}</span>
+        <h2 class="section-title" id="timetable-title">{{ 'Horario y plazas' | t }}</h2>
+      </div>
+      <a routerLink="/reservar" class="text-link">{{ 'Reservar' | t }} {{ business.lower(business.settings().classTerm) }} →</a>
     </header>
 
-    <ol class="how-steps">
-      <li appReveal>
-        <span class="how-number">1</span>
-        <h3>{{ 'Tu perfil y tu cuerpo' | t }}</h3>
-        <p>
-          {{ 'Objetivo, nivel, días disponibles, lesiones, altura y peso. Con eso te proponemos rutinas del gimnasio desde el primer día.' | t }}
-        </p>
-      </li>
-      <li appReveal [revealDelay]="80">
-        <span class="how-number">2</span>
-        <h3>{{ 'Cada serie que apuntas' | t }}</h3>
-        <p>
-          {{ 'Registras peso y repeticiones en el móvil. Si llegas al tope de tu rango, te decimos que subas peso; si te estancas, qué variante probar; si algo carga una lesión, por qué cambiarlo.' | t }}
-        </p>
-      </li>
-      <li appReveal [revealDelay]="160">
-        <span class="how-number">3</span>
-        <h3>{{ 'Mezcla con motivos' | t }}</h3>
-        <p>
-          {{ 'Para elegir rutina nueva combinamos tu perfil con lo que les funcionó a socios parecidos (constancia y fuerza ganada). Cuanto más entrenas, más pesa esa experiencia. Siempre con el motivo.' | t }}
-        </p>
-      </li>
-    </ol>
+    <div class="filters day-tabs" role="tablist" [attr.aria-label]="'Día de la semana' | t">
+      @for (i of dayOrder; track i) {
+        <button type="button" role="tab" [class.active]="day() === i" [attr.aria-selected]="day() === i" (click)="day.set(i)">
+          {{ dayLabel(i) | t }} <small>{{ timetable()[i].slots.length }}</small>
+        </button>
+      }
+    </div>
+
+    <div class="day-slots">
+      @for (slot of visibleSlots(day()); track slot.id) {
+        @let session = slotSession(slot.id, day());
+        @let gone = slotPast(slot.startTime, day()) || (session && isPast(session));
+        <a
+          class="week-slot"
+          [class.past]="gone"
+          [class.full]="session && session.free === 0"
+          routerLink="/reservar"
+          [queryParams]="{ clase: slot.classId, dia: dayKey(day()) }"
+        >
+          <time>{{ slot.startTime.substring(0, 5) }}</time>
+          <strong>{{ slot.className }}</strong>
+          <span class="slot-coach">{{ slot.coach }} · {{ slot.room }}</span>
+          @if (gone) {
+            <span class="slot-free">{{ 'Ya ha pasado' | t }}</span>
+          } @else if (session && !session.suspended) {
+            <span class="slot-bar" aria-hidden="true"><i [style.width.%]="fillPercent(session)"></i></span>
+            <span class="slot-free">
+              {{ session.free === 0 ? ('Completa' | t) : session.free + ' ' + (session.free === 1 ? ('plaza libre' | t) : ('plazas libres' | t)) }}
+            </span>
+          } @else if (session?.suspended) {
+            <span class="slot-free">{{ 'Suspendida' | t }}</span>
+          }
+        </a>
+      } @empty {
+        <p class="muted">{{ (pastCount(day()) ? 'Las clases de hoy ya han terminado.' : 'Ese día no hay clases.') | t }}</p>
+      }
+    </div>
+    @if (pastCount(day()) && !showPast()) {
+      <button type="button" class="past-toggle" (click)="showPast.set(true)">
+        {{ pastCount(day()) === 1 ? ('Ver la que ya ha pasado' | t) : ('Ver las ' + pastCount(day()) + ' que ya han pasado') }}
+      </button>
+    }
   </div>
 </section>
 }
@@ -186,7 +176,7 @@
 
     <div class="class-grid">
       @for (item of shownClasses(); track item.id) {
-        <article class="class-card" appReveal>
+        <article class="class-card" [attr.title]="item.description || null">
           <header>
             <span class="pill">{{ item.categoryLabel }}</span>
             @if (item.format && item.format !== 'GRUPAL') {
@@ -195,9 +185,6 @@
             <span class="class-duration">{{ item.durationMinutes }} min</span>
           </header>
           <h3>{{ item.name }}</h3>
-          @if (item.description) {
-            <p>{{ item.description }}</p>
-          }
           <dl>
             <div>
               <dt>{{ 'Intensidad' | t }}</dt>
@@ -212,8 +199,8 @@
               <dd>{{ levelLabels[item.level] }}</dd>
             </div>
             <div>
-              <dt>{{ 'Sesiones' | t }}</dt>
-              <dd>{{ sessionsPerWeek(item.id) }} {{ 'por semana' | t }}</dd>
+              <dt>{{ 'Cada semana' | t }}</dt>
+              <dd>{{ sessionsPerWeek(item.id) }} {{ sessionsPerWeek(item.id) === 1 ? ('sesión' | t) : ('sesiones' | t) }}</dd>
             </div>
           </dl>
         </article>
@@ -229,33 +216,65 @@
 </section>
 }
 
-<!-- HORARIO SEMANAL -->
-@if (business.settings().moduleClasses) {
-<section class="timetable" id="horario" aria-labelledby="timetable-title">
-  <div class="section-inner">
-    <header class="section-header">
-      <span class="kicker">{{ 'Cada semana' | t }}</span>
-      <h2 class="section-title" id="timetable-title">{{ 'Horario de clases' | t }}</h2>
-    </header>
+<!-- LA APP: tres ideas en una franja -->
+@if (business.settings().moduleTraining) {
+<section class="how" id="como-funciona" aria-labelledby="how-title">
+  <div class="section-inner how-inner">
+    <div class="how-intro">
+      <span class="kicker">{{ 'Entrenador en el bolsillo' | t }}</span>
+      <h2 class="how-title" id="how-title">{{ 'Tu rutina mejora contigo' | t }}</h2>
+    </div>
+    <ol class="how-steps">
+      <li>
+        <span class="how-number">1</span>
+        <div>
+          <h3>{{ 'Cuéntanos cómo eres' | t }}</h3>
+          <p>{{ 'Objetivo, nivel, días y lesiones: te proponemos rutinas desde el primer día.' | t }}</p>
+        </div>
+      </li>
+      <li>
+        <span class="how-number">2</span>
+        <div>
+          <h3>{{ 'Apunta cada serie' | t }}</h3>
+          <p>{{ 'Peso y repeticiones en el móvil. Te avisamos cuándo subir peso o cambiar un ejercicio.' | t }}</p>
+        </div>
+      </li>
+      <li>
+        <span class="how-number">3</span>
+        <div>
+          <h3>{{ 'Siempre con el motivo' | t }}</h3>
+          <p>{{ 'Cada sugerencia dice por qué, también lo que les funcionó a socios como tú.' | t }}</p>
+        </div>
+      </li>
+    </ol>
+  </div>
 
-    <!-- Un día cada vez: pestañas con el número de sesiones y las de ese día en rejilla -->
-    <div class="filters day-tabs" role="tablist" [attr.aria-label]="'Día de la semana' | t">
-      @for (d of timetable(); track d.name; let i = $index) {
-        <button type="button" role="tab" [class.active]="day() === i" [attr.aria-selected]="day() === i" (click)="day.set(i)">
-          {{ d.name | t }} <small>{{ d.slots.length }}</small>
-        </button>
+  <div class="section-inner app-card" id="app">
+    <img src="icons/icon-96x96.png" alt="" width="52" height="52" loading="lazy" />
+    <div class="app-card-text">
+      <h3>{{ 'App PULSO' | t }}</h3>
+      @switch (pwa.mode()) {
+        @case ('installed') {
+          <p>{{ 'Ya estás usando la app de PULSO. ¡Gracias por instalarla!' | t }}</p>
+        }
+        @case ('prompt') {
+          <p>{{ 'Reserva tu clase y apunta tus series en dos toques, como una app más del móvil.' | t }}</p>
+        }
+        @default {
+          <p>{{ 'Instálala gratis en tu móvil, sin pasar por la App Store ni Google Play. Tendrás PULSO en tu pantalla de inicio, como cualquier app.' | t }}</p>
+        }
       }
     </div>
-
-    <div class="day-slots">
-      @for (slot of timetable()[day()].slots; track slot.id) {
-        <div class="week-slot">
-          <time>{{ slot.startTime.substring(0, 5) }}</time>
-          <strong>{{ slot.className }}</strong>
-          <span>{{ slot.coach }} · {{ slot.room }}</span>
-        </div>
-      } @empty {
-        <p class="muted">{{ 'Ese día no hay clases.' | t }}</p>
+    <div class="app-card-actions">
+      @switch (pwa.mode()) {
+        @case ('installed') {}
+        @case ('prompt') {
+          <button type="button" class="button button-gold" (click)="pwa.install()">{{ 'Instalar la app' | t }}</button>
+          <button type="button" class="button button-outline-light" (click)="pwa.guideOpen.set(true)">{{ 'Ver instrucciones' | t }}</button>
+        }
+        @default {
+          <button type="button" class="button button-gold" (click)="pwa.guideOpen.set(true)">{{ 'Cómo instalarla' | t }}</button>
+        }
       }
     </div>
   </div>
@@ -296,54 +315,3 @@
 </section>
 }
 }
-
-<!-- CONTACTO: tres tarjetas (dónde, cómo contactar y cuándo) -->
-<section class="contact" id="contacto" aria-labelledby="contact-title">
-  <div class="section-inner">
-    <header class="section-header">
-      <span class="kicker">{{ 'Ven a entrenar' | t }}</span>
-      <h2 class="section-title" id="contact-title">{{ 'Dónde estamos' | t }}</h2>
-    </header>
-
-    <div class="contact-tiles">
-      <article class="contact-tile">
-        <span class="contact-icon"><app-icon name="home" /></span>
-        <h3>{{ 'Dirección' | t }}</h3>
-        <address>{{ business.fullAddress() }}</address>
-      </article>
-
-      <article class="contact-tile">
-        <span class="contact-icon"><app-icon name="phone" /></span>
-        <h3>{{ 'Llámanos o escribe' | t }}</h3>
-        @if (business.settings().phone; as phone) {
-          <a [href]="'tel:' + phone.split(' ').join('')" class="num">{{ phone }}</a>
-        }
-        @if (business.settings().email; as email) {
-          <a [href]="'mailto:' + email">{{ email }}</a>
-        }
-      </article>
-
-      <article class="contact-tile contact-tile-dark">
-        <span class="contact-icon"><app-icon name="clock" /></span>
-        <h3>{{ 'Horario de apertura' | t }}</h3>
-        <dl class="contact-hours">
-          @for (slot of hours.rows(); track slot.days) {
-            <div>
-              <dt>{{ slot.days }}</dt>
-              <dd class="num">{{ slot.time }}</dd>
-            </div>
-          }
-        </dl>
-        <span class="contact-status" [class.is-open]="hours.openStatus().open">
-          <span class="status-dot" aria-hidden="true"></span>{{ hours.openStatus().label }}
-        </span>
-      </article>
-    </div>
-
-    @if (business.defaultBrand()) {
-      <p class="contact-note">
-        {{ 'PULSO es un proyecto académico: el gimnasio, la dirección y los datos de contacto son inventados.' | t }}
-      </p>
-    }
-  </div>
-</section>

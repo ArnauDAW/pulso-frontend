@@ -1,7 +1,7 @@
 <section class="page-heading">
   <div>
-    <h1>Sesiones</h1>
-    <p>El horario semanal de clases: de aquí salen las sesiones que reservan los socios cada semana.</p>
+    <h1>Horario semanal</h1>
+    <p>Las clases que se repiten cada semana. Con esto se llena el calendario y los socios pueden reservar.</p>
   </div>
   <div class="heading-actions">
     <button type="button" class="btn btn-refresh" (click)="load()" [disabled]="loading()"><app-icon name="refresh" /><span>Actualizar</span></button>
@@ -19,55 +19,6 @@
 @if (loading()) {
   <div class="card empty-state"><span class="spinner"></span>Cargando horario de clases…</div>
 } @else {
-  <div class="stats">
-    <div class="stat"><span>Sesiones por semana</span><strong>{{ slots().length }}</strong></div>
-    <div class="stat"><span>Plazas por semana</span><strong>{{ totalCapacity() }}</strong></div>
-    <div class="stat"><span>Monitores</span><strong>{{ coaches().length }}</strong></div>
-    <div class="stat"><span>Salas</span><strong>{{ rooms().length }}</strong></div>
-    @if (averageOccupancy() !== null) {
-      <div class="stat"><span>Ocupación (4 sem.)</span><strong>{{ averageOccupancy() }} %</strong></div>
-    }
-  </div>
-
-  @if (fullSlots().length) {
-    <p class="notice">
-      <strong>{{ fullSlots().length === 1 ? 'Una sesión se llena' : fullSlots().length + ' sesiones se llenan' }} casi siempre</strong>
-      (≥ 90 % de media):
-      @for (slot of fullSlots(); track slot.id; let last = $last) {
-        {{ slot.className }} ({{ dayShort(slot.dayOfWeek) }} {{ slot.startTime.slice(0, 5) }}){{ last ? '.' : ', ' }}
-      }
-      Puede valer la pena abrir otra igual o ampliar el aforo.
-    </p>
-  }
-
-  <section class="card coaches" aria-labelledby="coaches-title">
-    <h2 id="coaches-title">Monitores</h2>
-    <p class="hint">Sesiones y horas a la semana, y ocupación media y faltas de sus sesiones en las últimas 4 semanas.</p>
-    <div class="coach-table-wrap">
-      <table class="coach-table">
-        <thead>
-          <tr><th scope="col">Monitor</th><th scope="col">Clases</th><th scope="col" class="num">Sesiones</th><th scope="col" class="num">Horas</th><th scope="col" class="num">Ocupación</th><th scope="col" class="num">Faltas</th></tr>
-        </thead>
-        <tbody>
-          @for (c of coachStats(); track c.coach) {
-            <tr>
-              <th scope="row">{{ c.coach }}</th>
-              <td class="muted">{{ c.classes.join(', ') }}</td>
-              <td class="num">{{ c.sessions }}</td>
-              <td class="num">{{ c.hours }} h</td>
-              <td class="num">
-                @if (c.occupancy !== null) {
-                  <span class="occ" [attr.data-tone]="occupancyTone(c.occupancy)">{{ c.occupancy }} %</span>
-                } @else { — }
-              </td>
-              <td class="num">{{ c.noShowRate === null ? '—' : c.noShowRate + ' %' }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  </section>
-
   <div class="week-grid">
     @for (day of byDay(); track day.dayOfWeek) {
       <section class="card day-card">
@@ -82,6 +33,9 @@
                 <span class="slot-time num">{{ slot.startTime.slice(0, 5) }}</span>
                 <strong>{{ slot.className }}</strong>
                 <small>{{ slot.coach }} · {{ slot.room }} · {{ slot.format === 'PERSONAL' ? (slot.capacity === 1 ? '1 a 1' : 'en pareja') : slot.capacity + ' plazas' }}</small>
+                @for (group of groupsBySlot().get(slot.id) ?? []; track group) {
+                  <span class="slot-group" title="Grupo fijo que entrena en esta clase"><app-icon name="users" />{{ group }}</span>
+                }
                 @if (occupancyPercent(slot.id); as pct) {
                   <span class="occ" [attr.data-tone]="occupancyTone(pct)" [title]="'Ocupación media de las últimas 4 semanas'">
                     <span class="occ-bar"><span [style.width.%]="pct"></span></span>{{ pct }} %
@@ -97,6 +51,59 @@
       </section>
     }
   </div>
+
+  <!-- Los números y los monitores, plegados: no hacen falta para el día a día -->
+  <details class="card more-stats">
+    <summary>Números del horario y monitores</summary>
+    <div class="stats">
+      <div class="stat"><span>Sesiones por semana</span><strong>{{ slots().length }}</strong></div>
+      <div class="stat"><span>Plazas por semana</span><strong>{{ totalCapacity() }}</strong></div>
+      <div class="stat"><span>Monitores</span><strong>{{ coaches().length }}</strong></div>
+      <div class="stat"><span>Salas</span><strong>{{ rooms().length }}</strong></div>
+      @if (averageOccupancy() !== null) {
+        <div class="stat"><span>Ocupación (4 sem.)</span><strong>{{ averageOccupancy() }} %</strong></div>
+      }
+    </div>
+
+    @if (fullSlots().length) {
+      <p class="notice">
+        <strong>{{ fullSlots().length === 1 ? 'Una sesión se llena' : fullSlots().length + ' sesiones se llenan' }} casi siempre</strong>
+        (≥ 90 % de media):
+        @for (slot of fullSlots(); track slot.id; let last = $last) {
+          {{ slot.className }} ({{ dayShort(slot.dayOfWeek) }} {{ slot.startTime.slice(0, 5) }}){{ last ? '.' : ', ' }}
+        }
+        Puede valer la pena abrir otra igual o ampliar el aforo.
+      </p>
+    }
+
+    <section class="card coaches" aria-labelledby="coaches-title">
+      <h2 id="coaches-title">Monitores</h2>
+      <p class="hint">Sesiones y horas a la semana, y ocupación media y faltas de sus sesiones en las últimas 4 semanas.</p>
+      <div class="coach-table-wrap">
+        <table class="coach-table">
+          <thead>
+            <tr><th scope="col">Monitor</th><th scope="col">Clases</th><th scope="col" class="num">Sesiones</th><th scope="col" class="num">Horas</th><th scope="col" class="num">Ocupación</th><th scope="col" class="num">Faltas</th></tr>
+          </thead>
+          <tbody>
+            @for (c of coachStats(); track c.coach) {
+              <tr>
+                <th scope="row">{{ c.coach }}</th>
+                <td class="muted">{{ c.classes.join(', ') }}</td>
+                <td class="num">{{ c.sessions }}</td>
+                <td class="num">{{ c.hours }} h</td>
+                <td class="num">
+                  @if (c.occupancy !== null) {
+                    <span class="occ" [attr.data-tone]="occupancyTone(c.occupancy)">{{ c.occupancy }} %</span>
+                  } @else { — }
+                </td>
+                <td class="num">{{ c.noShowRate === null ? '—' : c.noShowRate + ' %' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </details>
 }
 
 @if (showForm()) {

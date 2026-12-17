@@ -1354,6 +1354,26 @@ export class GymApi {
     return this.http.get<Routine[]>(`${API_BASE_URL}/api/admin/recommender/users/${userId}/routines`);
   }
 
+  /** El gimnasio aplica en la rutina del socio un cambio propuesto. */
+  applyClientSuggestion(userId: number, key: string): Observable<void> {
+    return this.http.post<void>(`${API_BASE_URL}/api/admin/recommender/users/${userId}/suggestions/apply`, { key });
+  }
+
+  dismissClientSuggestion(userId: number, key: string): Observable<void> {
+    return this.http.post<void>(`${API_BASE_URL}/api/admin/recommender/users/${userId}/suggestions/dismiss`, { key });
+  }
+
+  /** Le pone al socio una rutina del gimnasio, adaptada a su perfil. */
+  assignTemplateToClient(userId: number, templateId: number, recommended = false): Observable<Routine> {
+    return this.http.post<Routine>(`${API_BASE_URL}/api/admin/recommender/users/${userId}/routines/from-template/${templateId}`, null, {
+      params: new HttpParams().set('recommended', recommended),
+    });
+  }
+
+  setClientRoutineActive(userId: number, routineId: number, active: boolean): Observable<Routine> {
+    return this.http.patch<Routine>(`${API_BASE_URL}/api/admin/recommender/users/${userId}/routines/${routineId}/active`, { active });
+  }
+
   // Gastos del gimnasio
 
   getExpenses(from?: string, to?: string): Observable<Expense[]> {

@@ -1,7 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Icon } from '../../shared/panel/icon';
 import { TranslatePipe } from '../../core/i18n/i18n';
 import {
   CATEGORY_LABELS,
@@ -17,19 +16,19 @@ import {
 } from '../../core/services/gym-api';
 import { PublicHours } from '../../core/services/public-hours';
 import { Auth } from '../../core/services/auth';
-import { RevealDirective } from '../../shared/directives/reveal.directive';
 import { BUSINESS_TYPE_LABELS, Business } from '../../core/services/business';
 import { Brand } from '../../shared/components/brand/brand';
+import { PwaInstall } from '../../core/services/pwa-install';
 
 const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 
 /**
- * Portada del gimnasio: presentación, cómo ayuda la app a entrenar, catálogo de
- * clases con su horario semanal y contacto.
+ * Portada del gimnasio, corta: presentación, horario con plazas libres, clases,
+ * la app de entrenar en una franja y tarifas. El contacto está en el pie.
  */
 @Component({
   selector: 'app-home',
-  imports: [Icon, TranslatePipe, RouterLink, RevealDirective, DecimalPipe, Brand],
+  imports: [TranslatePipe, RouterLink, DecimalPipe, Brand],
   templateUrl: './home.html',
   styleUrl: './home.css',
 })
@@ -40,13 +39,15 @@ export class Home implements OnInit {
 
   readonly hours = inject(PublicHours);
   readonly business = inject(Business);
+  readonly pwa = inject(PwaInstall);
   readonly typeLabels = BUSINESS_TYPE_LABELS;
   readonly levelLabels = LEVEL_LABELS;
 
   readonly classes = signal<GymClass[]>([]);
   readonly slots = signal<ClassSlot[]>([]);
-  /** Las próximas sesiones (de hoy y mañana) que aún no han empezado. */
-  readonly upcoming = signal<ClassSession[]>([]);
+  /** Las sesiones de hoy a dentro de 6 días, con sus plazas libres (para el horario). */
+  readonly weekSessions = signal<ClassSession[]>([]);
+  private readonly sessionIndex = computed(() => new Map(this.weekSessions().map((s) => [s.slotId + '|' + s.startTime.slice(0, 10), s])));
   /** Tarifas: prueba gratuita, bonos e ilimitado. */
   readonly plans = signal<MembershipPlan[]>([]);
 
@@ -85,8 +86,12 @@ export class Home implements OnInit {
     return this.showAllClasses() || this.category() !== 'ALL' ? visible : visible.slice(0, this.classPreview);
   });
 
+  /** Hoy (0 = lunes). */
+  readonly todayIndex = (new Date().getDay() + 6) % 7;
+  /** Los siete días empezando por hoy (0 = lunes). */
+  readonly dayOrder = Array.from({ length: 7 }, (_, k) => (this.todayIndex + k) % 7);
   /** Día elegido en el horario (0 = lunes); empieza en hoy. */
-  readonly day = signal((new Date().getDay() + 6) % 7);
+  readonly day = signal(this.todayIndex);
 
   /** Horario semanal agrupado por día (1 = lunes). */
   readonly timetable = computed(() =>
@@ -136,8 +141,8 @@ export class Home implements OnInit {
         error: () => undefined,
       });
     }
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
+    const inSixDays = new Date();
+    inSixDays.setDate(inSixDays.getDate() + 6);
     this.api.getPlans().subscribe({
       next: (plans) => {
         this.plans.set(plans);
@@ -145,17 +150,12 @@ export class Home implements OnInit {
       },
       error: () => undefined,
     });
-    this.api.getSessions(dateKey(new Date()), dateKey(tomorrow)).subscribe({
+    this.api.getSessions(dateKey(new Date()), dateKey(inSixDays)).subscribe({
       next: (sessions) => {
-        const now = Date.now();
-        this.upcoming.set(
-          sessions
-            .filter((item) => !item.suspended && new Date(item.startTime).getTime() > now)
-            .sort((a, b) => a.startTime.localeCompare(b.startTime))
-            .slice(0, 6),
-        );
+        this.weekSessions.set(sessions);
         this.cdr.markForCheck();
       },
+      error: () => undefined,
     });
     this.api.getWeeklyClasses().subscribe({
       next: (slots) => {
@@ -165,10 +165,46 @@ export class Home implements OnInit {
     });
   }
 
-  /** «Hoy 19:00», «Mañana 07:30». */
-  whenLabel(startTime: string): string {
-    const today = dateKey(new Date());
-    return (startTime.startsWith(today) ? 'Hoy' : 'Mañana') + ' · ' + startTime.slice(11, 16);
+  /** La fecha (AAAA-MM-DD) de ese día de la semana: hoy o el próximo. */
+  dayKey(index: number): string {
+    const date = new Date();
+    date.setDate(date.getDate() + ((index - this.todayIndex + 7) % 7));
+    return dateKey(date);
+  }
+
+  /** La sesión de ese horario en ese día, con sus plazas (null si aún no está cargada). */
+  slotSession(slotId: number, index: number): ClassSession | null {
+    return this.sessionIndex().get(slotId + '|' + this.dayKey(index)) ?? null;
+  }
+
+  isPast(session: ClassSession): boolean {
+    return new Date(session.startTime).getTime() <= Date.now();
+  }
+
+  /** Una clase de hoy cuya hora ya ha pasado (el servidor ya no la devuelve con plazas). */
+  slotPast(startTime: string, index: number): boolean {
+    if (index !== this.todayIndex) return false;
+    const now = new Date();
+    const current = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    return startTime.slice(0, 5) <= current;
+  }
+
+  /** Las clases de hoy que ya han pasado se esconden hasta que se pidan. */
+  readonly showPast = signal(false);
+
+  visibleSlots(index: number) {
+    const slots = this.timetable()[index].slots;
+    return this.showPast() ? slots : slots.filter((slot) => !this.slotPast(slot.startTime, index));
+  }
+
+  pastCount(index: number): number {
+    return this.timetable()[index].slots.filter((slot) => this.slotPast(slot.startTime, index)).length;
+  }
+
+  dayLabel(index: number): string {
+    if (index === this.todayIndex) return 'Hoy';
+    if (index === (this.todayIndex + 1) % 7) return 'Mañana';
+    return this.timetable()[index].name;
   }
 
   /** Para la barra: parte del aforo ya ocupada. */

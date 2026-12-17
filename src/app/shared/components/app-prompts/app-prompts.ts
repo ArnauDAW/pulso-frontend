@@ -45,6 +45,8 @@ const UPDATE_CHECK_MS = 30 * 60 * 1000;
         <div class="toast-actions">
           @if (installMode() === 'prompt') {
             <button type="button" class="toast-primary" (click)="install()">Instalar</button>
+          } @else {
+            <button type="button" class="toast-primary" (click)="openGuide()">Ver cómo</button>
           }
           <button type="button" class="toast-close" (click)="dismissInstall()" aria-label="Ahora no">✕</button>
         </div>
@@ -186,6 +188,10 @@ export class AppPrompts {
     void this.pwa.install().then((installed) => {
       if (!installed) this.dismissInstall();
     });
+  }
+
+  openGuide(): void {
+    this.pwa.guideOpen.set(true);
   }
 
   dismissInstall(): void {

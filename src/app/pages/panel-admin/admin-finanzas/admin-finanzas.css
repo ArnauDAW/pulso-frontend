@@ -1,8 +1,8 @@
-/* Colores de las gráficas, comprobados para daltonismo y contraste sobre blanco */
+/* Colores de las gráficas con la paleta de PULSO: coral (ingresos), grafito (gastos) y ámbar */
 :host {
-  --c-revenue: #938d22;
-  --c-expense: #3d6fb6;
-  --c-third: #b0567f;
+  --c-revenue: #ff5a36;
+  --c-expense: #3b4250;
+  --c-third: #f2a93b;
 
   display: block;
 }
@@ -103,7 +103,7 @@
 }
 
 .pay-3 {
-  background: #bdbab2;
+  background: #c9cdd4;
 }
 
 .chart-empty {
@@ -167,7 +167,7 @@
   overflow: hidden;
   margin: 8px 0;
   border-radius: 999px;
-  background: #ecead0;
+  background: #ffe6df;
 }
 
 .meter div {
@@ -223,7 +223,7 @@
 }
 
 .ring-track {
-  stroke: #ecead0;
+  stroke: #ffe6df;
 }
 
 .ring-value {
@@ -294,23 +294,23 @@
 }
 
 [data-level='1'] {
-  background: #f0eecb;
+  background: #ffe6df;
 }
 
 [data-level='2'] {
-  background: #dfdb9c;
+  background: #ffbfae;
 }
 
 [data-level='3'] {
-  background: #c6c067;
+  background: #ff8f73;
 }
 
 [data-level='4'] {
-  background: #7f791b;
+  background: #ff5a36;
 }
 
 [data-level='5'] {
-  background: #56520f;
+  background: #c23b1b;
 }
 
 .heat tbody td[data-level='4'],
@@ -359,7 +359,7 @@
   padding: 1px 8px;
   border-radius: 999px;
   background: var(--p-gold-tint);
-  color: #57541a;
+  color: var(--gold-text);
   font-size: 12px;
 }
 
@@ -493,16 +493,24 @@ h3 {
   }
 }
 
-/* Seis indicadores: de seis en seis o de tres en tres, para que no quede un hueco */
-@media (min-width: 861px) {
+/* Cuatro indicadores: los cuatro en una fila o 2 × 2, para que no quede ningún hueco */
+@media (min-width: 1101px) {
   section.stats {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 861px) and (max-width: 1350px) {
+@media (max-width: 1100px) {
   section.stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  section.stats > .stat:nth-child(3) {
+    border-left: 0;
+  }
+
+  section.stats > .stat:nth-child(n + 3) {
+    border-top: 1px solid var(--p-line-soft);
   }
 }
 
@@ -535,4 +543,53 @@ h3 {
 
 .fee-list .chip {
   white-space: nowrap;
+}
+
+/* Objetivo: se escribe y se guarda con el botón */
+.goal .field > label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.goal-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.goal-row input {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.goal .field small {
+  display: block;
+  margin-top: 6px;
+  color: var(--p-muted);
+}
+
+.goal-ok {
+  color: var(--p-green);
+}
+
+/* La tarjeta de «Por cobrar» lleva a las cuotas: igual que las otras, con un enlace */
+.stat-link {
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.stat-link:hover,
+.stat-link:focus-visible {
+  background: var(--p-sunken);
+}
+
+.stat-link small b {
+  color: var(--gold-text, var(--p-accent));
+  font-weight: 700;
 }

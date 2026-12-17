@@ -1,8 +1,9 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, effect, input, output, signal } from '@angular/core';
 import { AdminClient, BookingResponse } from '../../../core/services/gym-api';
 import { Icon } from '../../../shared/panel/icon';
 import { isActive } from '../admin-stats';
 import { formatPhone, initials } from '../client-format';
+import { AWAY_DAYS, NEW_DAYS, REGULAR_VISITS, RISK_DAYS, daysAgo, isAtRisk } from '../member-status';
 
 type Filter = 'all' | 'upcoming' | 'new' | 'trial' | 'risk' | 'away' | 'noshow' | 'pending' | 'blocked';
 type Sort = 'name' | 'last' | 'visits' | 'plan' | 'newest';
@@ -24,13 +25,6 @@ export interface ClientRow {
 const PAGE_SIZE = 40;
 /** Orden de los planes en la lista: de más a menos cuota. */
 const PLAN_ORDER = ['ILIMITADO', 'BONO_8', 'BONO_4', 'PRUEBA', ''];
-/** Sin venir desde hace más de estos días (y sin reserva): «Hace tiempo que no vienen». */
-const AWAY_DAYS = 60;
-const NEW_DAYS = 30;
-/** Socio habitual (al menos estas clases) que lleva más de RISK_DAYS sin venir: riesgo de baja. */
-const REGULAR_VISITS = 6;
-const RISK_DAYS = 14;
-const DAY_MS = 86_400_000;
 
 const FMT_DAY = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
 const FMT_DATE = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -41,15 +35,6 @@ const plain = (text: string) =>
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
-
-function startOfDay(date: Date): number {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-}
-
-/** Días de calendario entre esa fecha y hoy (positivo si ya pasó). */
-function daysAgo(value: string): number {
-  return Math.round((startOfDay(new Date()) - startOfDay(new Date(value))) / DAY_MS);
-}
 
 function pastText(value: string): string {
   const days = daysAgo(value);
@@ -78,6 +63,8 @@ export class AdminSocios {
   readonly bookings = input<BookingResponse[]>([]);
   readonly loading = input(false);
   readonly error = input('');
+  /** Filtro con el que se abre (desde Inicio: «En riesgo de baja», «En prueba»…). */
+  readonly startFilter = input<string | null>(null);
   readonly refresh = output<void>();
   readonly create = output<void>();
   readonly openClient = output<AdminClient>();
@@ -152,11 +139,8 @@ export class AdminSocios {
         return daysAgo(row.client.createdAt) <= NEW_DAYS;
       case 'trial':
         return row.client.plan === 'PRUEBA' && !row.client.blocked;
-      case 'risk': {
-        if (row.next || !row.last || row.client.blocked || row.visits < REGULAR_VISITS) return false;
-        const days = daysAgo(row.last);
-        return days > RISK_DAYS && days <= AWAY_DAYS;
-      }
+      case 'risk':
+        return isAtRisk(row.visits, row.last, row.next, !!row.client.blocked);
       case 'away':
         return !row.next && !!row.last && !row.client.blocked && daysAgo(row.last) > AWAY_DAYS;
       case 'noshow':
@@ -204,6 +188,13 @@ export class AdminSocios {
         return list.sort(byName);
     }
   });
+
+  constructor() {
+    effect(() => {
+      const start = this.startFilter();
+      if (start && this.filters.some((f) => f.id === start)) this.setFilter(start as Filter);
+    });
+  }
 
   setFilter(filter: Filter): void {
     this.filter.set(filter);

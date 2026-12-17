@@ -56,7 +56,7 @@
   <p>
   Los ingresos son las <strong>cuotas mensuales</strong> que se han cobrado dentro del periodo (por la fecha de cobro).
   En PULSO no se cobra cada clase: cada socio paga su plan (Bono 4, Bono 8 o Ilimitado) y la prueba gratuita no paga.
-  Los gastos son los que registras en «Gastos»; el coste por asistencia es gastos ÷ clases hechas.
+  Los gastos son los que registras en «Gastos». «Por cobrar» son las cuotas de este mes que aún no se han cobrado.
   </p>
 </details>
 
@@ -79,21 +79,11 @@
       <strong>{{ formatPrice(netProfit()) }}</strong>
       <small>Margen {{ margin() | number: '1.0-1' }} %</small>
     </article>
-    <article class="stat">
-      <span>Cuotas al mes</span>
-      <strong>{{ formatPrice(monthlyRecurring()) }}</strong>
-      <small>{{ payingMembers() }} socios con plan de pago · media {{ formatPrice(averageFee()) }}</small>
-    </article>
-    <article class="stat" [class.negative]="(monthFees()?.pendingCount ?? 0) > 0">
-      <span>Pendientes este mes</span>
-      <strong>{{ monthFees()?.pendingCount ?? 0 }}</strong>
-      <small>{{ formatPrice((monthFees()?.expected ?? 0) - (monthFees()?.collected ?? 0)) }} por cobrar</small>
-    </article>
-    <article class="stat">
-      <span>Coste por asistencia</span>
-      <strong>{{ formatPrice(costPerAttendance()) }}</strong>
-      <small>{{ completed().length }} clases hechas · {{ cancelledCount() }} canceladas · {{ noShowCount() }} faltas</small>
-    </article>
+    <button type="button" class="stat stat-link" [class.negative]="(monthFees()?.pendingCount ?? 0) > 0" (click)="tab.set('cuotas'); feeFilter.set('pending')">
+      <span>Por cobrar este mes</span>
+      <strong>{{ formatPrice((monthFees()?.expected ?? 0) - (monthFees()?.collected ?? 0)) }}</strong>
+      <small>{{ monthFees()?.pendingCount ?? 0 }} cuotas pendientes · <b>Ver cuotas →</b></small>
+    </button>
   </section>
 
   <div class="segmented finance-tabs" role="group" aria-label="Apartados de finanzas">
@@ -140,24 +130,36 @@
       }
 
       @if (period() !== 'custom') {
-      <div class="goal">
-        <label class="field">
-          <span>Objetivo de ingresos por {{ periodName() }}</span>
-          <input
-            type="number"
-            min="0"
-            step="10"
-            [ngModel]="goal() || null"
-            (change)="setGoal($any($event.target).value)"
-            placeholder="Ej. 3000"
-          />
-          <small>
-            @if (goal() > 0) {
-              {{ formatPrice(revenue()) }} de {{ formatPrice(goal()) }}.
+      <form class="goal" (ngSubmit)="saveGoal()">
+        <div class="field">
+          <label for="goal-amount">Objetivo de ingresos por {{ periodName() }}</label>
+          <div class="goal-row">
+            <input
+              id="goal-amount"
+              name="goal"
+              type="number"
+              min="0"
+              step="10"
+              inputmode="numeric"
+              [ngModel]="goalDraft() ?? (goal() || null)"
+              (ngModelChange)="goalDraft.set($event); goalMessage.set('')"
+              placeholder="Ej. 3000"
+            />
+            <button type="submit" class="btn btn-primary" [disabled]="!goalDirty()">{{ goal() > 0 ? 'Cambiar' : 'Fijar objetivo' }}</button>
+            @if (goal() > 0 && !goalDirty()) {
+              <button type="button" class="btn" (click)="clearGoal()">Quitar</button>
             }
-            Se guarda en este navegador.
+          </div>
+          <small>
+            @if (goalMessage()) {
+              <b class="goal-ok">{{ goalMessage() }}</b>
+            } @else if (goal() > 0) {
+              Llevas {{ formatPrice(revenue()) }} de {{ formatPrice(goal()) }}.
+            } @else {
+              Escribe una cantidad y pulsa «Fijar objetivo».
+            }
           </small>
-        </label>
+        </div>
         @if (goal() > 0) {
           <div class="ring" aria-hidden="true">
             <svg viewBox="0 0 100 100">
@@ -167,7 +169,7 @@
             <strong>{{ (revenue() / goal()) * 100 | number: '1.0-0' }} %</strong>
           </div>
         }
-      </div>
+      </form>
       }
     </article>
 
@@ -204,7 +206,12 @@
     </article>
 
     <article class="card">
-      <div class="card-heading"><h2>Socios por plan</h2></div>
+      <div class="card-heading">
+        <div>
+          <h2>Socios por plan</h2>
+          <p>{{ payingMembers() }} pagan cuota · {{ formatPrice(monthlyRecurring()) }} al mes · media {{ formatPrice(averageFee()) }}</p>
+        </div>
+      </div>
       @if (planBreakdown().length === 0) {
         <p class="hint">Cargando planes…</p>
       } @else {
@@ -241,29 +248,6 @@
       }
     </article>
 
-    <article class="card">
-      <div class="card-heading"><h2>Los que más entrenan</h2></div>
-      @if (topClients().length === 0) {
-        <p class="hint">Sin clases hechas en el periodo.</p>
-      } @else {
-        <ol class="bars">
-          @for (entry of topClients(); track $index) {
-            <li>
-              <div class="breakdown-row">
-                <span>{{ entry.name }}</span>
-                <strong>{{ entry.count }} clases</strong>
-              </div>
-              <div class="bar-track"><i class="c-revenue" [style.width.%]="percentOf(entry.count, topClients()[0].count)"></i></div>
-            </li>
-          }
-        </ol>
-      }
-    </article>
-
-    <article class="card">
-      <div class="card-heading"><h2>Formas de pago de las cuotas</h2></div>
-      <ng-container [ngTemplateOutlet]="payments" />
-    </article>
   </section>
 
   <!-- DÍAS Y HORAS -->

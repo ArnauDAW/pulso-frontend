@@ -1,7 +1,7 @@
 <section class="page-heading">
   <div>
-    <h1>Rutinas y recomendador</h1>
-    <p>Rutinas del gimnasio, cuánto entrenan los socios y qué tal funcionan las sugerencias.</p>
+    <h1>Rutinas</h1>
+    <p>Las rutinas que ofrece el gimnasio, cuánto entrenan los socios y qué tal les van las sugerencias.</p>
   </div>
   <div class="heading-actions">
     <div class="segmented" role="group" aria-label="Periodo">
@@ -14,120 +14,6 @@
 
 @if (error()) {
   <div class="notice notice-error" role="alert">{{ error() }}</div>
-}
-
-@if (loading() && !metrics()) {
-  <div class="card empty-state"><span class="spinner"></span>Calculando métricas…</div>
-} @else if (metrics(); as m) {
-  <!-- MÉTRICAS -->
-  <div class="stats">
-    <div class="stat"><span>Rutinas activas de socios</span><strong>{{ m.activeRoutines }}</strong></div>
-    <div class="stat"><span>Entrenos en {{ m.days }} días</span><strong>{{ m.workoutsInPeriod }}</strong></div>
-    <div class="stat"><span>Entrenos/semana por socio activo</span><strong>{{ num(m.workoutsPerActiveMemberWeek) }}</strong></div>
-    <div class="stat"><span>Sugerencias aceptadas</span><strong>{{ percent(m.acceptanceRate) }} %</strong></div>
-  </div>
-
-  <div class="grid-2">
-    <section class="card">
-      <div class="card-heading">
-        <div>
-          <h2>Sugerencias por tipo</h2>
-          <p class="hint">Aplicadas y descartadas por los socios en los últimos {{ m.days }} días.</p>
-        </div>
-      </div>
-      <ul class="rows class-metrics">
-        @for (s of m.suggestions; track s.kind) {
-          <li>
-            <span class="row-main"><strong>{{ s.label }}</strong></span>
-            <span class="bar-cell" [attr.title]="s.applied + ' aplicadas de ' + (s.applied + s.dismissed)">
-              <span class="bar"><span [style.width.%]="(s.applied / (s.applied + s.dismissed || 1)) * 100"></span></span>
-            </span>
-            <span class="num">{{ s.applied }} ✓ · {{ s.dismissed }} ✕</span>
-          </li>
-        } @empty {
-          <li class="hint">Aún no hay sugerencias valoradas en este periodo.</li>
-        }
-      </ul>
-      <dl class="rec-facts">
-        <div><dt>Socios con perfil deportivo</dt><dd>{{ m.profiles }} de {{ m.members }}</dd></div>
-        <div><dt>Con altura y peso (IMC)</dt><dd>{{ m.profilesWithBody }} ({{ m.profiles ? ((m.profilesWithBody / m.profiles) * 100).toFixed(0) : 0 }} %)</dd></div>
-        <div><dt>Rutinas copiadas del gimnasio</dt><dd>{{ m.routinesFromTemplates }}</dd></div>
-      </dl>
-    </section>
-
-    <!-- PARÁMETROS -->
-    <section class="card">
-      <div class="card-heading">
-        <div>
-          <h2>Parámetros del algoritmo</h2>
-          <p class="hint">Se aplican al momento en la siguiente recomendación.</p>
-        </div>
-      </div>
-      @if (settingsMessage(); as message) {
-        <div class="notice" [class.notice-success]="message.ok" [class.notice-error]="!message.ok">{{ message.text }}</div>
-      }
-      <form (ngSubmit)="saveSettings()" class="settings">
-        <label class="field">
-          <span>Peso del perfil con historial (α base): <b>{{ percent(settings.alphaBase) }} %</b> perfil · {{ 100 - percent(settings.alphaBase) }} % socios parecidos</span>
-          <input type="range" name="alphaBase" min="0" max="1" step="0.05" [(ngModel)]="settings.alphaBase" />
-        </label>
-        <div class="form-grid">
-          <label class="field">
-            <span>Entrenos hasta usar el α base</span>
-            <input type="number" name="coldStart" min="1" max="100" [(ngModel)]="settings.coldStartInteractions" />
-          </label>
-          <label class="field">
-            <span>Vecinos (socios parecidos)</span>
-            <input type="number" name="neighbors" min="1" max="500" [(ngModel)]="settings.neighbors" />
-          </label>
-          <label class="field">
-            <span>Entrenos mínimos del vecino con la rutina</span>
-            <input type="number" name="minCommon" min="1" max="10" [(ngModel)]="settings.minCommon" />
-          </label>
-          <label class="field">
-            <span>Máx. sugerencias por rutina y objetivo</span>
-            <input type="number" name="maxPerCategory" min="1" max="10" [(ngModel)]="settings.maxPerCategory" />
-          </label>
-        </div>
-        <div class="alpha-chart" aria-label="Cómo baja el peso del perfil con los entrenos del socio">
-          <svg viewBox="0 0 300 120" role="img">
-            <line x1="5" y1="5" x2="295" y2="5" class="grid-line" />
-            <line x1="5" y1="55" x2="295" y2="55" class="grid-line" />
-            <line x1="5" y1="105" x2="295" y2="105" class="axis" />
-            <line [attr.x1]="curveX(settings.coldStartInteractions)" y1="5" [attr.x2]="curveX(settings.coldStartInteractions)" y2="105" class="marker" />
-            <path [attr.d]="curvePath()" class="curve" />
-          </svg>
-          <p class="hint">α(n) = 1 sin entrenos; baja en línea recta hasta el α base al llegar a {{ settings.coldStartInteractions }} entrenos registrados.</p>
-        </div>
-        <div class="form-actions">
-          <button type="submit" class="btn btn-primary" [disabled]="savingSettings()">{{ savingSettings() ? 'Guardando…' : 'Guardar parámetros' }}</button>
-        </div>
-      </form>
-    </section>
-  </div>
-
-  <!-- RESULTADOS POR PLANTILLA -->
-  <section class="card">
-    <div class="card-heading">
-      <div>
-        <h2>Cómo les va a los socios con cada rutina</h2>
-        <p class="hint">Socios que la usan, entrenos por semana y fuerza ganada (1RM estimado) en los últimos 6 meses: es lo que usa la parte colaborativa.</p>
-      </div>
-    </div>
-    <ul class="rows class-metrics">
-      @for (t of m.templates; track t.templateId) {
-        <li>
-          <span class="row-main"><strong>{{ t.name }}</strong></span>
-          <span class="bar-cell" [attr.title]="t.members + ' socios'">
-            <span class="bar"><span [style.width.%]="(t.members / maxMembers()) * 100"></span></span>
-            <small class="num">{{ t.members }}</small>
-          </span>
-          <span class="num">{{ num(t.workoutsPerWeek) }} entrenos/sem.</span>
-          <strong class="num rate">{{ t.progressionPercent >= 0 ? '+' : '' }}{{ num(t.progressionPercent) }} %</strong>
-        </li>
-      }
-    </ul>
-  </section>
 }
 
 <!-- PLANTILLAS -->
@@ -169,125 +55,386 @@
   }
 </section>
 
-<!-- EXPLICAR A UN SOCIO -->
-<section class="card">
+
+<!-- RUTINAS DE UN SOCIO -->
+<section class="card member-coach">
   <div class="card-heading">
     <div>
-      <h2>¿Qué vería este socio?</h2>
-      <p class="hint">Recalcula sus ajustes y rutinas recomendadas con el desglose de la puntuación.</p>
+      <h2>Rutinas de un socio</h2>
+      <p class="hint">Busca a un socio para ver sus rutinas, aplicarle los cambios que le tocan según sus entrenos y ponerle una rutina nueva. Lo que cambies aquí le aparece en su app.</p>
     </div>
   </div>
 
-  <form class="client-search" (ngSubmit)="searchClients()">
-    <input name="clientSearch" [(ngModel)]="clientSearch" placeholder="Buscar por nombre o correo" />
-    <button type="submit" class="btn"><app-icon name="search" />Buscar</button>
-  </form>
-  <div class="client-pills">
-    @for (client of clients(); track client.id) {
-      <button type="button" class="chip" [class.green]="selectedClient()?.id === client.id" (click)="explain(client.id)">{{ client.name }}</button>
-    }
-  </div>
-
-  @if (loadingClient()) {
-    <div class="empty-state"><span class="spinner"></span>Calculando…</div>
-  } @else if (shownRecs(); as recs) {
-    <div class="explain">
-      <div class="explain-head">
-        <div>
-          <h3>{{ selectedClient()?.name }}</h3>
-          @if (clientProfile(); as profile) {
-            <p class="hint">{{ profileText(profile) }}</p>
-          } @else {
-            <p class="hint">Sin perfil deportivo: no se le puede recomendar nada.</p>
-          }
-          @if (clientRoutines().length) {
-            <p class="hint">Rutinas: {{ clientRoutines().map(routineLabel).join(' · ') }}</p>
-          }
-        </div>
-        <div class="explain-figures">
-          <div><span>Entrenos</span><strong>{{ recs.workouts }}</strong></div>
-          <div><span>IMC</span><strong>{{ recs.bmi ? num(recs.bmi) : '—' }}</strong></div>
-          <div><span>α (peso del perfil)</span><strong>{{ percent(recs.alpha) }} %</strong></div>
-          <div><span>Vecinos</span><strong>{{ recs.neighborsFound }}</strong></div>
-        </div>
-      </div>
-
-      <h4 class="sub">Cambios en sus rutinas activas</h4>
-      <ul class="reason-list adjustments">
-        @for (a of recs.adjustments; track a.key) {
-          <li><span class="chip">{{ a.kindLabel }}</span> <strong>{{ a.title }}</strong> <span class="hint">({{ a.routineName }}) — {{ a.reasons.join(' · ') }}</span></li>
+  @if (!selectedClient()) {
+    <label class="member-search">
+      <app-icon name="search" />
+      <input name="clientSearch" [(ngModel)]="clientSearch" (ngModelChange)="onClientSearch()" placeholder="Escribe el nombre o el correo del socio" autocomplete="off" />
+    </label>
+    @if (clientSearch.trim()) {
+      <ul class="member-results">
+        @for (client of clients().slice(0, 8); track client.id) {
+          <li>
+            <button type="button" (click)="explain(client.id)">
+              <span class="avatar">{{ initials(client.name) }}</span>
+              <span><strong>{{ client.name }}</strong><small>{{ client.planLabel || 'Sin plan' }}</small></span>
+              <app-icon name="right" />
+            </button>
+          </li>
         } @empty {
-          <li class="hint">Ninguno: sus rutinas están al día o no tiene historial suficiente.</li>
+          <li class="hint">No hay ningún socio con ese nombre.</li>
         }
       </ul>
-
-      <h4 class="sub">Rutinas nuevas</h4>
-      <div class="simulator" [class.active]="simAlpha() !== null">
-        <label>
-          <span><strong>¿Y si…?</strong> Prueba otro peso base del perfil (α base) solo para este socio. No se guarda.</span>
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step="0.05"
-            [value]="simAlpha() ?? settings.alphaBase"
-            (input)="onSimAlpha($any($event.target).valueAsNumber)"
-            aria-label="α base de la simulación" />
-        </label>
-        <div class="sim-status">
-          @if (simAlpha() !== null) {
-            <span class="chip amber">Simulando α base = {{ percent(simAlpha()) }} %{{ simulating() ? '…' : '' }}</span>
-            <button type="button" class="link-button" (click)="resetSimulation()">Volver a lo guardado</button>
-          } @else {
-            <span class="hint">Guardado: α base = {{ percent(settings.alphaBase) }} %</span>
+    } @else {
+      @if (clients().length) {
+        <p class="member-examples">
+          <span class="hint">Por ejemplo:</span>
+          @for (client of clients().slice(0, 4); track client.id) {
+            <button type="button" class="link-button" (click)="explain(client.id)">{{ client.name }}</button>
           }
-        </div>
+        </p>
+      }
+    }
+  } @else {
+    @let client = selectedClient()!;
+    <header class="mv-head">
+      <span class="avatar big">{{ initials(client.name) }}</span>
+      <div class="mv-who">
+        <h3>{{ client.name }}</h3>
+        @if (clientProfile(); as profile) {
+          <p class="hint">{{ profileText(profile) }}</p>
+        } @else if (!loadingClient()) {
+          <p class="hint">No ha rellenado la encuesta deportiva en su app: sin ella no se le pueden recomendar rutinas.</p>
+        }
+      </div>
+      @if (clientRecs()?.clientType; as type) {
+        <span class="chip" [title]="type.description">{{ type.label }}</span>
+      }
+      <button type="button" class="btn" (click)="clearClient()"><app-icon name="search" />Otro socio</button>
+    </header>
+
+    @if (memberMessage(); as message) {
+      <div class="notice" [class.notice-success]="message.ok" [class.notice-error]="!message.ok">{{ message.text }}</div>
+    }
+
+    @if (loadingClient() && !clientRecs()) {
+      <div class="empty-state"><span class="spinner"></span>Cargando…</div>
+    } @else {
+      <!-- 1. Lo que tiene ahora -->
+      <div class="mv-block">
+        <h4>Sus rutinas</h4>
+        <ul class="mv-routines">
+          @for (r of activeRoutines(); track r.id) {
+            <li>
+              <div>
+                <strong>{{ r.name }}</strong>
+                <small>{{ r.exercises.length }} ejercicios · {{ r.daysPerWeek }} días/sem · {{ lastWorkoutText(r) }}</small>
+              </div>
+              <button type="button" class="btn btn-sm" [disabled]="busyKey() !== null" (click)="setRoutineActive(r, false)">Quitar</button>
+            </li>
+          } @empty {
+            <li class="hint">No tiene ninguna rutina activa. Ponle una de las que le encajan, aquí debajo.</li>
+          }
+        </ul>
+        @if (archivedRoutines().length) {
+          <details class="mv-archived">
+            <summary>{{ archivedRoutines().length }} quitadas antes</summary>
+            <ul class="mv-routines">
+              @for (r of archivedRoutines(); track r.id) {
+                <li>
+                  <div><strong>{{ r.name }}</strong><small>{{ lastWorkoutText(r) }}</small></div>
+                  <button type="button" class="btn btn-sm" [disabled]="busyKey() !== null" (click)="setRoutineActive(r, true)">Volver a ponerla</button>
+                </li>
+              }
+            </ul>
+          </details>
+        }
       </div>
 
-      <table class="explain-table">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Rutina</th>
-            <th>Perfil</th>
-            <th>Socios parecidos</th>
-            <th>Total</th>
-            <th>Motivos</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (s of recs.routines; track s.templateId; let i = $index) {
-            <tr>
-              <td class="num">
-                {{ i + 1 }}
-                @if (rankMove(s.templateId, i + 1); as move) {
-                  @if (move.text) {
-                    <small class="rank-move" [attr.data-tone]="move.tone">{{ move.text }}</small>
-                  }
-                }
-              </td>
-              <td><strong>{{ s.name }}</strong><br /><small class="hint">{{ s.goalLabel }} · {{ s.levelLabel }} · {{ s.daysPerWeek }} días</small></td>
-              <td class="num">{{ percent(s.contentScore) }} %</td>
-              <td class="num">{{ s.collaborativeScore === null ? '—' : percent(s.collaborativeScore) + ' %' }}@if (s.neighborsUsed) {<br /><small class="hint">{{ s.neighborsUsed }} socios</small>}</td>
-              <td class="num"><strong>{{ percent(s.score) }} %</strong></td>
-              <td>
+      <!-- 2. Cambios en lo que ya tiene -->
+      @if (clientRecs(); as recs) {
+        <div class="mv-block">
+          <div class="mv-title">
+            <h4>Cambios que le tocan <span class="count">{{ recs.adjustments.length }}</span></h4>
+            @if (recs.adjustments.length > 1) {
+              <button type="button" class="btn btn-sm btn-primary" [disabled]="busyKey() !== null" (click)="applyAll()"><app-icon name="check" />Aplicar todos</button>
+            }
+          </div>
+          <p class="hint">Salen de sus últimos entrenos: si ya mueve más peso, si se ha atascado o si le falta trabajar algo.</p>
+          <ul class="mv-changes">
+            @for (a of recs.adjustments; track a.key) {
+              <li>
+                <span class="change-kind" [attr.data-kind]="a.kind">{{ a.kindLabel }}</span>
+                <div class="change-text">
+                  <strong>{{ a.title }}</strong>
+                  <small>En «{{ a.routineName }}» · {{ a.reasons.join(' · ') }}</small>
+                </div>
+                <div class="change-actions">
+                  <button type="button" class="btn btn-sm btn-primary" [disabled]="busyKey() !== null" (click)="applyChange(a)">{{ busyKey() === a.key ? 'Aplicando…' : 'Aplicar' }}</button>
+                  <button type="button" class="btn btn-sm" [disabled]="busyKey() !== null" (click)="dismissChange(a)" title="No se le volverá a proponer en 30 días">Descartar</button>
+                </div>
+              </li>
+            } @empty {
+              <li class="hint">
+                {{ activeRoutines().length === 0 ? 'Cuando tenga una rutina y entrene, aquí saldrán los cambios que le convienen.'
+                  : recs.workouts < 2 ? 'Aún tiene pocos entrenos para proponerle cambios.' : 'Nada que cambiar: sus rutinas están al día.' }}
+              </li>
+            }
+          </ul>
+        </div>
+
+        <!-- 3. Rutinas nuevas -->
+        <div class="mv-block">
+          <h4>Rutinas del gimnasio que le encajan</h4>
+          <p class="hint">Ordenadas por lo bien que le van según su encuesta y lo que les funciona a socios parecidos. Se le ponen ya adaptadas a su nivel.</p>
+          <div class="mv-suggestions">
+            @for (s of recs.routines; track s.templateId; let i = $index) {
+              <article class="suggestion" [class.top]="i === 0">
+                <div class="s-head">
+                  <div>
+                    @if (i === 0) {<span class="s-badge">La que más le encaja</span>}
+                    <h5>{{ s.name }}</h5>
+                    <small>{{ s.goalLabel }} · {{ s.levelLabel }} · {{ s.daysPerWeek }} días/sem · unos {{ s.estimatedMinutes }} min</small>
+                  </div>
+                  <div class="fit" [title]="'Encaje: ' + percent(s.score) + ' %'">
+                    <span class="fit-bar"><i [style.width.%]="percent(s.score)"></i></span>
+                    <b>{{ fitLabel(s.score) }}</b>
+                  </div>
+                </div>
                 <ul class="reason-list">
-                  @for (reason of s.reasons; track reason) {
+                  @for (reason of s.reasons.slice(0, 3); track reason) {
                     <li>✓ {{ reason }}</li>
                   }
                   @for (w of s.warnings; track w) {
                     <li class="warn">! {{ w }}</li>
                   }
                 </ul>
-              </td>
-            </tr>
-          } @empty {
-            <tr><td colspan="6" class="hint">Sin rutinas que recomendar.</td></tr>
+                <details class="s-plan">
+                  <summary>Ver los {{ s.plan.length }} ejercicios</summary>
+                  <ol>
+                    @for (p of s.plan; track p.exerciseId) {
+                      <li>
+                        <span>{{ p.name }}@if (p.replaces) {<small> (en vez de {{ p.replaces }})</small>}</span>
+                        <small>{{ p.sets }} × {{ p.repsMin === p.repsMax ? p.repsMin : p.repsMin + '–' + p.repsMax }}{{ p.cardio ? ' min' : '' }}</small>
+                      </li>
+                    }
+                  </ol>
+                  @if (s.adaptations.length) {
+                    <p class="hint">Adaptada: {{ s.adaptations.join(' · ') }}</p>
+                  }
+                </details>
+                @if (hasTemplate(s.templateId)) {
+                  <span class="chip green">Ya la tiene</span>
+                } @else {
+                  <button type="button" class="btn" [class.btn-primary]="i === 0" [disabled]="busyKey() !== null" (click)="assign(s.templateId, s.name, true)">
+                    <app-icon name="plus" />{{ busyKey() === 't' + s.templateId ? 'Poniendo…' : 'Ponerle esta rutina' }}
+                  </button>
+                }
+              </article>
+            } @empty {
+              <p class="hint">{{ recs.hasProfile ? 'No hay ninguna rutina del gimnasio que le encaje ahora.' : 'Sin la encuesta deportiva no se le puede recomendar nada, pero puedes ponerle una a mano.' }}</p>
+            }
+          </div>
+
+          <div class="mv-other">
+            <label>
+              <span>¿Prefieres otra?</span>
+              <select [(ngModel)]="otherTemplate" name="otherTemplate">
+                <option [ngValue]="null">Elige una rutina del gimnasio…</option>
+                @for (t of templates(); track t.id) {
+                  <option [ngValue]="t.id" [disabled]="hasTemplate(t.id)">{{ t.name }}{{ hasTemplate(t.id) ? ' (ya la tiene)' : '' }}</option>
+                }
+              </select>
+            </label>
+            <button type="button" class="btn" [disabled]="otherTemplate === null || busyKey() !== null" (click)="assignOther()"><app-icon name="plus" />Ponérsela</button>
+          </div>
+        </div>
+
+        <!-- 4. Para quien quiera ver el cálculo -->
+        <details class="mv-how">
+          <summary>Cómo se ha calculado <small>(detalle técnico)</small></summary>
+          <div class="explain-figures">
+            <div><span>Entrenos</span><strong>{{ recs.workouts }}</strong></div>
+            <div><span>IMC</span><strong>{{ recs.bmi ? num(recs.bmi) : '—' }}</strong></div>
+            <div><span>α (peso del perfil)</span><strong>{{ percent(recs.alpha) }} %</strong></div>
+            <div><span>Socios parecidos</span><strong>{{ recs.neighborsFound }}</strong></div>
+          </div>
+
+          @if (shownRecs(); as shown) {
+            <div class="simulator" [class.active]="simAlpha() !== null">
+              <label>
+                <span><strong>¿Y si…?</strong> Prueba otro peso base del perfil (α base) solo para este socio. No se guarda.</span>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  [value]="simAlpha() ?? settings.alphaBase"
+                  (input)="onSimAlpha($any($event.target).valueAsNumber)"
+                  aria-label="α base de la simulación" />
+              </label>
+              <div class="sim-status">
+                @if (simAlpha() !== null) {
+                  <span class="chip amber">Simulando α base = {{ percent(simAlpha()) }} %{{ simulating() ? '…' : '' }}</span>
+                  <button type="button" class="link-button" (click)="resetSimulation()">Volver a lo guardado</button>
+                } @else {
+                  <span class="hint">Guardado: α base = {{ percent(settings.alphaBase) }} %</span>
+                }
+              </div>
+            </div>
+
+            <table class="explain-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Rutina</th>
+                  <th>Perfil</th>
+                  <th>Socios parecidos</th>
+                  <th>Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (s of shown.routines; track s.templateId; let i = $index) {
+                  <tr>
+                    <td class="num">
+                      {{ i + 1 }}
+                      @if (rankMove(s.templateId, i + 1); as move) {
+                        @if (move.text) {
+                          <small class="rank-move" [attr.data-tone]="move.tone">{{ move.text }}</small>
+                        }
+                      }
+                    </td>
+                    <td><strong>{{ s.name }}</strong></td>
+                    <td class="num">{{ percent(s.contentScore) }} %</td>
+                    <td class="num">{{ s.collaborativeScore === null ? '—' : percent(s.collaborativeScore) + ' %' }}@if (s.neighborsUsed) {<br /><small class="hint">{{ s.neighborsUsed }} socios</small>}</td>
+                    <td class="num"><strong>{{ percent(s.score) }} %</strong></td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="5" class="hint">Sin rutinas que recomendar.</td></tr>
+                }
+              </tbody>
+            </table>
           }
-        </tbody>
-      </table>
-    </div>
-  } @else {
-    <p class="hint">Elige un socio para ver sus recomendaciones. Prueba con Laura Demo, Carlos Demo o Nuria Nueva.</p>
+        </details>
+      }
+    }
   }
 </section>
+
+@if (loading() && !metrics()) {
+  <div class="card empty-state"><span class="spinner"></span>Calculando métricas…</div>
+} @else if (metrics(); as m) {
+  <!-- MÉTRICAS -->
+  <div class="stats">
+    <div class="stat"><span>Rutinas activas de socios</span><strong>{{ m.activeRoutines }}</strong></div>
+    <div class="stat"><span>Entrenos en {{ m.days }} días</span><strong>{{ m.workoutsInPeriod }}</strong></div>
+    <div class="stat"><span>Entrenos/semana por socio activo</span><strong>{{ num(m.workoutsPerActiveMemberWeek) }}</strong></div>
+    <div class="stat"><span>Sugerencias aceptadas</span><strong>{{ percent(m.acceptanceRate) }} %</strong></div>
+  </div>
+
+  <div>
+    <section class="card">
+      <div class="card-heading">
+        <div>
+          <h2>Sugerencias por tipo</h2>
+          <p class="hint">Aplicadas y descartadas por los socios en los últimos {{ m.days }} días.</p>
+        </div>
+      </div>
+      <ul class="rows class-metrics">
+        @for (s of m.suggestions; track s.kind) {
+          <li>
+            <span class="row-main"><strong>{{ s.label }}</strong></span>
+            <span class="bar-cell" [attr.title]="s.applied + ' aplicadas de ' + (s.applied + s.dismissed)">
+              <span class="bar"><span [style.width.%]="(s.applied / (s.applied + s.dismissed || 1)) * 100"></span></span>
+            </span>
+            <span class="num">{{ s.applied }} ✓ · {{ s.dismissed }} ✕</span>
+          </li>
+        } @empty {
+          <li class="hint">Aún no hay sugerencias valoradas en este periodo.</li>
+        }
+      </ul>
+      <dl class="rec-facts">
+        <div><dt>Socios con perfil deportivo</dt><dd>{{ m.profiles }} de {{ m.members }}</dd></div>
+        <div><dt>Con altura y peso (IMC)</dt><dd>{{ m.profilesWithBody }} ({{ m.profiles ? ((m.profilesWithBody / m.profiles) * 100).toFixed(0) : 0 }} %)</dd></div>
+        <div><dt>Rutinas copiadas del gimnasio</dt><dd>{{ m.routinesFromTemplates }}</dd></div>
+      </dl>
+    </section>
+
+  </div>
+
+  <!-- RESULTADOS POR PLANTILLA -->
+  <section class="card">
+    <div class="card-heading">
+      <div>
+        <h2>Cómo les va a los socios con cada rutina</h2>
+        <p class="hint">Socios que la usan, entrenos por semana y fuerza ganada (1RM estimado) en los últimos 6 meses: es lo que usa la parte colaborativa.</p>
+      </div>
+    </div>
+    <ul class="rows class-metrics">
+      @for (t of m.templates; track t.templateId) {
+        <li>
+          <span class="row-main"><strong>{{ t.name }}</strong></span>
+          <span class="bar-cell" [attr.title]="t.members + ' socios'">
+            <span class="bar"><span [style.width.%]="(t.members / maxMembers()) * 100"></span></span>
+            <small class="num">{{ t.members }}</small>
+          </span>
+          <span class="num">{{ num(t.workoutsPerWeek) }} entrenos/sem.</span>
+          <strong class="num rate">{{ t.progressionPercent >= 0 ? '+' : '' }}{{ num(t.progressionPercent) }} %</strong>
+        </li>
+      }
+    </ul>
+  </section>
+}
+
+<!-- Ajustes del algoritmo: plegados, el día a día no los necesita -->
+<details class="card advanced">
+  <summary>Ajustes avanzados del recomendador <small>(no hace falta tocarlos)</small></summary>
+  <!-- PARÁMETROS -->
+  <section>
+    <div class="card-heading">
+      <div>
+        <h2>Parámetros del recomendador</h2>
+        <p class="hint">Se aplican al momento en la siguiente recomendación.</p>
+      </div>
+    </div>
+    @if (settingsMessage(); as message) {
+      <div class="notice" [class.notice-success]="message.ok" [class.notice-error]="!message.ok">{{ message.text }}</div>
+    }
+    <form (ngSubmit)="saveSettings()" class="settings">
+      <label class="field">
+        <span>Peso del perfil con historial (α base): <b>{{ percent(settings.alphaBase) }} %</b> perfil · {{ 100 - percent(settings.alphaBase) }} % socios parecidos</span>
+        <input type="range" name="alphaBase" min="0" max="1" step="0.05" [(ngModel)]="settings.alphaBase" />
+      </label>
+      <div class="form-grid">
+        <label class="field">
+          <span>Entrenos hasta usar el α base</span>
+          <input type="number" name="coldStart" min="1" max="100" [(ngModel)]="settings.coldStartInteractions" />
+        </label>
+        <label class="field">
+          <span>Vecinos (socios parecidos)</span>
+          <input type="number" name="neighbors" min="1" max="500" [(ngModel)]="settings.neighbors" />
+        </label>
+        <label class="field">
+          <span>Entrenos mínimos del vecino con la rutina</span>
+          <input type="number" name="minCommon" min="1" max="10" [(ngModel)]="settings.minCommon" />
+        </label>
+        <label class="field">
+          <span>Máx. sugerencias por rutina y objetivo</span>
+          <input type="number" name="maxPerCategory" min="1" max="10" [(ngModel)]="settings.maxPerCategory" />
+        </label>
+      </div>
+      <div class="alpha-chart" aria-label="Cómo baja el peso del perfil con los entrenos del socio">
+        <svg viewBox="0 0 300 120" role="img">
+          <line x1="5" y1="5" x2="295" y2="5" class="grid-line" />
+          <line x1="5" y1="55" x2="295" y2="55" class="grid-line" />
+          <line x1="5" y1="105" x2="295" y2="105" class="axis" />
+          <line [attr.x1]="curveX(settings.coldStartInteractions)" y1="5" [attr.x2]="curveX(settings.coldStartInteractions)" y2="105" class="marker" />
+          <path [attr.d]="curvePath()" class="curve" />
+        </svg>
+        <p class="hint">α(n) = 1 sin entrenos; baja en línea recta hasta el α base al llegar a {{ settings.coldStartInteractions }} entrenos registrados.</p>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" [disabled]="savingSettings()">{{ savingSettings() ? 'Guardando…' : 'Guardar parámetros' }}</button>
+      </div>
+    </form>
+  </section>
+</details>

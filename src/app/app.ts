@@ -6,11 +6,12 @@ import { filter, map } from 'rxjs';
 import { Header } from './shared/components/header/header';
 import { Footer } from './shared/components/footer/footer';
 import { AppPrompts } from './shared/components/app-prompts/app-prompts';
+import { InstallGuide } from './shared/components/install-guide/install-guide';
 import { Auth } from './core/services/auth';
 import { PublicHours } from './core/services/public-hours';
 
 @Component({
-  imports: [RouterOutlet, Header, Footer, AppPrompts],
+  imports: [RouterOutlet, Header, Footer, AppPrompts, InstallGuide],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',

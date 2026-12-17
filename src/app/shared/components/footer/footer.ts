@@ -7,6 +7,7 @@ import { Auth } from '../../../core/services/auth';
 import { Brand } from '../brand/brand';
 import { PublicHours } from '../../../core/services/public-hours';
 import { TranslatePipe } from '../../../core/i18n/i18n';
+import { PwaInstall } from '../../../core/services/pwa-install';
 
 @Component({
   selector: 'app-footer',
@@ -20,6 +21,7 @@ export class Footer {
   readonly business = inject(Business);
   readonly auth = inject(Auth);
   readonly hours = inject(PublicHours);
+  readonly pwa = inject(PwaInstall);
   readonly year = new Date().getFullYear();
 
   showBackToTop = false;

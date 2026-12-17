@@ -34,19 +34,14 @@ import {
   FORMAT_HINTS,
   FORMAT_LABELS,
   WaitlistEntry,
+  MonthFees,
+  TrainingGroup,
 } from '../../core/services/gym-api';
 import { Auth } from '../../core/services/auth';
-import { DecimalPipe } from '@angular/common';
 import { refreshView } from '../../core/utils/refresh-view';
 import { Observable, forkJoin, from, of } from 'rxjs';
 import { catchError, mergeMap, toArray } from 'rxjs/operators';
-import {
-  PERIOD_LABELS,
-  StatisticsPeriod,
-  isInRange,
-  periodBuckets,
-  periodRange,
-} from './admin-stats';
+import { NEW_DAYS, daysAgo, isAtRisk } from './member-status';
 import { AdminActividad } from './admin-actividad/admin-actividad';
 import { AdminSocios } from './admin-socios/admin-socios';
 import { formatPhone, initials } from './client-format';
@@ -100,30 +95,12 @@ const SECTIONS: AdminSection[] = [
   'resumen', 'reservas', 'socios', 'clases', 'sesiones', 'grupos', 'recomendador', 'apertura', 'actividad', 'finanzas', 'cuenta',
 ];
 
-/** Páginas anchas: el menú lateral empieza plegado para que quepa todo de un vistazo. */
-const WIDE_SECTIONS: ReadonlySet<AdminSection> = new Set(['reservas', 'sesiones', 'grupos', 'finanzas']);
 
-/** Alto de una hora en el calendario. */
 const HOUR_PX = 84;
 /** Filas que se pintan de golpe en los listados largos. */
 const PAGE_SIZE = 30;
 
-/** Franja sombreada del calendario: cerrado o bloqueado. */
-interface CalendarBand {
-  top: number;
-  height: number;
-  label: string;
-  blocked: boolean;
-}
-
-interface ChartBucket {
-  label: string;
-  bookings: number;
-  /** Socios distintos que vinieron */
-  members: number;
-}
-
-type NavGroup = 'dia' | 'oferta' | 'negocio' | 'ajustes';
+type NavGroup = 'dia' | 'gestion' | 'ajustes';
 
 /** Una opción de la búsqueda rápida. */
 interface PaletteItem {
@@ -146,7 +123,6 @@ function normalizeText(value: string): string {
     Brand,
     RouterLink,
     FormsModule,
-    DecimalPipe,
     NgTemplateOutlet,
     AdminActividad,
     AdminSocios,
@@ -180,19 +156,7 @@ export class PanelAdmin {
 
   activeSection: AdminSection = 'resumen';
 
-  // Las estadísticas se recalculan solo cuando cambian las reservas o el periodo,
-  // no en cada ciclo de detección de cambios.
-  private _statisticsPeriod: StatisticsPeriod = 'month';
   private _bookings: BookingResponse[] = [];
-
-  get statisticsPeriod(): StatisticsPeriod {
-    return this._statisticsPeriod;
-  }
-
-  set statisticsPeriod(period: StatisticsPeriod) {
-    this._statisticsPeriod = period;
-    this.recomputeStatistics();
-  }
 
   // CACHÉ DE CÁLCULOS DE LA VISTA
   //
@@ -223,13 +187,7 @@ export class PanelAdmin {
 
   set bookings(bookings: BookingResponse[]) {
     this._bookings = bookings;
-    this.recomputeStatistics();
   }
-
-  periodBookings: BookingResponse[] = [];
-  chartData: ChartBucket[] = [];
-  maxChartBookings = 1;
-  maxChartMembers = 1;
 
   loadingBookings = false;
   bookingsError = '';
@@ -336,98 +294,6 @@ export class PanelAdmin {
       .map(([start, end]): [number, number] => [timeToMinutes(start!), timeToMinutes(end!)]);
   }
 
-  /** Horas que se pintan: las de apertura y, si alguna reserva se sale, también la suya. */
-  get calendarHours(): number[] {
-    return this.memo('calendarHours', [this.schedule, this._bookings, this.calendarDate, this.calendarView], () => {
-      const minutes = [1, 2, 3, 4, 5, 6, 7].flatMap((day) => this.shiftsFor(day).flat());
-      for (const day of this.calendarDays) {
-        for (const item of this.bookingsForDay(day)) {
-          minutes.push(timeToMinutes(item.startTime.substring(11)), timeToMinutes(item.endTime.substring(11)));
-        }
-      }
-      if (minutes.length === 0) minutes.push(9 * 60, 20 * 60);
-      const first = Math.floor(Math.min(...minutes) / 60);
-      const last = Math.ceil(Math.max(...minutes) / 60);
-      return Array.from({ length: Math.max(1, last - first) }, (_, i) => first + i);
-    });
-  }
-
-  /** Alto de la ventana: la semana se ajusta para verse entera sin desplazarse. */
-  private viewportHeight = globalThis.innerHeight || 900;
-
-  @HostListener('window:resize')
-  onWindowResize(): void {
-    this.viewportHeight = globalThis.innerHeight;
-    this.cdr.markForCheck();
-  }
-
-  /** Alto de una hora: lo que cabe en la pantalla, entre 34 y 84 px. */
-  get hourPx(): number {
-    const free = this.viewportHeight - 190;
-    return Math.max(34, Math.min(HOUR_PX, Math.floor(free / Math.max(1, this.calendarHours.length))));
-  }
-
-  private minutesToTop(minutes: number): number {
-    return ((minutes - this.calendarHours[0] * 60) / 60) * this.hourPx;
-  }
-
-  /** Franjas cerradas y horas bloqueadas de un día. */
-  bandsForDay(date: Date): CalendarBand[] {
-    const key = this.getLocalDateKey(date);
-    return this.memo('bands' + key, [this.schedule, this.calendarHours, this.hourPx], () => {
-      const schedule = this.schedule;
-      if (!schedule) return [];
-      const hours = this.calendarHours;
-      const dayStart = hours[0] * 60;
-      const dayEnd = (hours[hours.length - 1] + 1) * 60;
-      const bands: CalendarBand[] = [];
-      const add = (from: number, to: number, label: string, blocked = false) => {
-        const start = Math.max(from, dayStart);
-        const end = Math.min(to, dayEnd);
-        if (end <= start) return;
-        bands.push({ top: this.minutesToTop(start), height: ((end - start) / 60) * this.hourPx, label, blocked });
-      };
-
-      const closure = schedule.closures.find(
-        (item) => key >= item.startDate && key <= (item.endDate ?? item.startDate),
-      );
-      const shifts = closure ? [] : this.shiftsFor(((date.getDay() + 6) % 7) + 1);
-
-      if (shifts.length === 0) {
-        add(dayStart, dayEnd, closure?.reason || 'Cerrado');
-        return bands;
-      }
-
-      let cursor = dayStart;
-      for (const [start, end] of shifts) {
-        add(cursor, start, '');
-        cursor = end;
-      }
-      add(cursor, dayEnd, '');
-
-      for (const slot of schedule.blockedSlots) {
-        const startKey = slot.startTime.substring(0, 10);
-        if (startKey !== key) continue;
-        add(
-          timeToMinutes(slot.startTime.substring(11)),
-          timeToMinutes(slot.endTime.substring(11)),
-          slot.reason || 'Bloqueado',
-          true,
-        );
-      }
-      return bands;
-    });
-  }
-
-  /** Línea de la hora actual (null si queda fuera de lo que se ve). */
-  get nowTop(): number | null {
-    const now = new Date();
-    const minutes = now.getHours() * 60 + now.getMinutes();
-    const hours = this.calendarHours;
-    if (minutes < hours[0] * 60 || minutes > (hours[hours.length - 1] + 1) * 60) return null;
-    return this.minutesToTop(minutes);
-  }
-
   get calendarDays(): Date[] {
     return this.calendarView === 'day'
       ? this.memo('calendarDay', [this.calendarDate], () => [new Date(this.calendarDate)])
@@ -461,7 +327,6 @@ export class PanelAdmin {
         return FMT_FULL_DAY.format(days[0]);
       }
       if (this.calendarView === 'month') return FMT_MONTH_YEAR.format(this.calendarDate);
-      if (this.calendarView === 'year') return String(this.calendarDate.getFullYear());
 
       const first = FMT_DAY_MONTH.format(days[0]);
 
@@ -502,39 +367,34 @@ export class PanelAdmin {
     });
   }
 
-  /** Los 12 meses del año con sus días, el total de reservas y el día con más (para la escala de color). */
-  get yearMonths(): { date: Date; label: string; total: number; weeks: CalMonthDay[][] }[] {
-    const year = this.calendarDate.getFullYear();
-    return this.memo('year' + year, [this._bookings, this.weeklySlots], () =>
-      Array.from({ length: 12 }, (_, m) => {
-        const date = new Date(year, m, 1);
-        const weeks = this.monthWeeks(date);
-        const total = weeks.flat().filter((d) => d.inMonth).reduce((sum, d) => sum + d.bookings, 0);
-        return { date, label: FMT_MONTH_LONG.format(date), total, weeks };
-      }),
-    );
+  /**
+   * Avisos del día en la vista de semana: cerrado todo el día (festivo, vacaciones o día sin
+   * apertura) o las horas suspendidas.
+   */
+  dayNotices(date: Date): string[] {
+    const key = this.getLocalDateKey(date);
+    return this.memo('notices' + key, [this.schedule], () => {
+      const schedule = this.schedule;
+      if (!schedule) return [];
+      const closure = schedule.closures.find((item) => key >= item.startDate && key <= (item.endDate ?? item.startDate));
+      if (closure) return ['Cerrado' + (closure.reason ? ': ' + closure.reason : '')];
+      if (this.shiftsFor(((date.getDay() + 6) % 7) + 1).length === 0) return ['Cerrado'];
+      return schedule.blockedSlots
+        .filter((slot) => slot.startTime.substring(0, 10) === key)
+        .map((slot) => `Suspendido ${slot.startTime.substring(11, 16)}–${slot.endTime.substring(11, 16)}${slot.reason ? ': ' + slot.reason : ''}`);
+    });
   }
 
-  /** Reservas del día con más reservas del año: la escala del mapa de calor. */
-  get yearPeak(): number {
-    return this.memo('yearPeak' + this.calendarDate.getFullYear(), [this._bookings], () =>
-      Math.max(1, ...this.yearMonths.flatMap((m) => m.weeks.flat().filter((d) => d.inMonth).map((d) => d.bookings))),
-    );
-  }
-
-  heatLevel(bookings: number): number {
-    if (!bookings) return 0;
-    return Math.min(4, Math.ceil((bookings / this.yearPeak) * 4));
+  /** Si la sesión ya ha pasado, está en marcha o está por llegar. */
+  sessionMoment(session: CalSession): 'past' | 'live' | 'next' {
+    const now = Date.now();
+    if (new Date(session.endTime).getTime() <= now) return 'past';
+    return new Date(session.startTime).getTime() <= now ? 'live' : 'next';
   }
 
   /** Socios del grupo que han confirmado (true) o aún no han respondido (null). */
   groupAnswer(session: CalSession, answer: true | null): number {
     return session.members.filter((m) => m.groupId && m.status !== 'CANCELLED' && (m.attendanceConfirmed ?? null) === answer).length;
-  }
-
-  openMonth(date: Date): void {
-    this.calendarDate = new Date(date);
-    this.setCalendarView('month');
   }
 
   isToday(date: Date): boolean {
@@ -544,7 +404,6 @@ export class PanelAdmin {
   moveCalendar(direction: number): void {
     const next = new Date(this.calendarDate);
     if (this.calendarView === 'month') next.setMonth(next.getMonth() + direction, 1);
-    else if (this.calendarView === 'year') next.setFullYear(next.getFullYear() + direction, 0, 1);
     else next.setDate(next.getDate() + direction * (this.calendarView === 'day' ? 1 : 7));
     this.calendarDate = next;
     this.selectedCalendarBooking = null;
@@ -583,7 +442,7 @@ export class PanelAdmin {
       const make = (classId: number, className: string, startTime: string, endTime: string, coach: string | null,
                     room: string | null, capacity: number | null, format: ClassFormat): CalSession => ({
         key: `${classId}|${startTime.slice(0, 16)}`, classId, className, startTime, endTime, coach, room, capacity, format,
-        members: [], confirmed: 0, completed: 0, noShow: 0, toClose: 0, groups: [], lane: 0, lanes: 1,
+        members: [], confirmed: 0, completed: 0, noShow: 0, toClose: 0, groups: [],
       });
       for (const slot of this.weeklySlots) {
         if (slot.dayOfWeek !== dow) continue;
@@ -611,23 +470,6 @@ export class PanelAdmin {
         else if (booking.status === 'NO_SHOW') session.noShow++;
       }
       const list = [...sessions.values()].sort((a, b) => a.startTime.localeCompare(b.startTime) || a.className.localeCompare(b.className));
-      // Sesiones a la misma hora: se ponen una al lado de otra
-      let cluster: CalSession[] = [];
-      let clusterEnd = '';
-      const closeCluster = () => cluster.forEach((s) => (s.lanes = Math.max(...cluster.map((c) => c.lane)) + 1));
-      for (const session of list) {
-        if (cluster.length && session.startTime >= clusterEnd) {
-          closeCluster();
-          cluster = [];
-        }
-        const used = new Set(cluster.filter((c) => c.endTime > session.startTime).map((c) => c.lane));
-        let lane = 0;
-        while (used.has(lane)) lane++;
-        session.lane = lane;
-        cluster.push(session);
-        if (cluster.length === 1 || session.endTime > clusterEnd) clusterEnd = session.endTime;
-      }
-      closeCluster();
       return list;
     });
   }
@@ -642,15 +484,6 @@ export class PanelAdmin {
     if (session.toClose > 0) return 'close';
     const fill = this.sessionFill(session);
     return fill >= 100 ? 'full' : fill >= 75 ? 'high' : session.members.length === 0 ? 'empty' : 'ok';
-  }
-
-  sessionTop(session: CalSession): number {
-    return this.minutesToTop(timeToMinutes(session.startTime.substring(11)));
-  }
-
-  sessionHeight(session: CalSession): number {
-    const minutes = Math.max(15, (new Date(session.endTime).getTime() - new Date(session.startTime).getTime()) / 60000);
-    return Math.max(30, (minutes / 60) * this.hourPx - 3);
   }
 
   /** Quién espera plaza en la sesión abierta, por orden de llegada. */
@@ -757,28 +590,63 @@ export class PanelAdmin {
     icon: IconName;
     group: NavGroup;
   }[] = [
-    { id: 'resumen', label: 'Resumen', icon: 'home', group: 'dia' },
-    { id: 'reservas', label: 'Reservas', icon: 'calendar', group: 'dia' },
+    { id: 'resumen', label: 'Inicio', icon: 'home', group: 'dia' },
+    { id: 'reservas', label: 'Calendario', icon: 'calendar', group: 'dia' },
     { id: 'socios', label: 'Socios', icon: 'users', group: 'dia' },
-    { id: 'clases', label: 'Clases', icon: 'dumbbell', group: 'oferta' },
-    { id: 'sesiones', label: 'Sesiones', icon: 'grid', group: 'oferta' },
-    { id: 'grupos', label: 'Grupos', icon: 'users', group: 'oferta' },
-    { id: 'recomendador', label: 'Rutinas', icon: 'sparkle', group: 'oferta' },
-    { id: 'apertura', label: 'Apertura', icon: 'clock', group: 'negocio' },
-    { id: 'finanzas', label: 'Finanzas', icon: 'chart', group: 'negocio' },
-    { id: 'actividad', label: 'Actividad', icon: 'activity', group: 'negocio' },
+    { id: 'grupos', label: 'Grupos', icon: 'grid', group: 'dia' },
+    { id: 'recomendador', label: 'Rutinas', icon: 'sparkle', group: 'gestion' },
+    { id: 'finanzas', label: 'Finanzas', icon: 'chart', group: 'gestion' },
+    { id: 'actividad', label: 'Historial', icon: 'activity', group: 'gestion' },
     { id: 'cuenta', label: 'Mi cuenta', icon: 'settings', group: 'ajustes' },
   ];
 
   readonly navGroupLabels: Record<NavGroup, string> = {
     dia: 'Día a día',
-    oferta: 'Oferta',
-    negocio: 'Negocio',
-    ajustes: 'Ajustes',
+    gestion: 'Gestión',
+    ajustes: 'Cuenta',
   };
 
-  /** El menú agrupado (Día a día, Oferta, Negocio, Ajustes). */
-  readonly navGroups = (['dia', 'oferta', 'negocio', 'ajustes'] as NavGroup[]).map((group) => ({
+  /**
+   * Algunas páginas no tienen sitio propio en el menú: son pestañas de otra.
+   * - Calendario: las reservas y los días y horas de apertura.
+   * - Grupos: los grupos fijos, el horario semanal de clases y los tipos de clase. Todo lo
+   *   que se programa cada semana está junto.
+   */
+  readonly areaTabs: Partial<Record<AdminSection, { id: AdminSection; label: string; icon: IconName }[]>> = {
+    reservas: [
+      { id: 'reservas', label: 'Reservas', icon: 'calendar' },
+      { id: 'apertura', label: 'Apertura y festivos', icon: 'clock' },
+    ],
+    grupos: [
+      { id: 'grupos', label: 'Grupos', icon: 'users' },
+      { id: 'sesiones', label: 'Horario semanal', icon: 'grid' },
+      { id: 'clases', label: 'Tipos de clase', icon: 'dumbbell' },
+    ],
+  };
+
+  /** La opción del menú a la que pertenece una página (la suya o la que tiene su pestaña). */
+  private areaOf(section: AdminSection): AdminSection {
+    for (const [area, tabs] of Object.entries(this.areaTabs)) {
+      if (tabs?.some((tab) => tab.id === section)) return area as AdminSection;
+    }
+    return section;
+  }
+
+  /** Pestañas de la página abierta (vacío si no tiene). */
+  get currentTabs(): { id: AdminSection; label: string; icon: IconName }[] {
+    return this.areaTabs[this.areaOf(this.activeSection)] ?? [];
+  }
+
+  navActive(id: AdminSection): boolean {
+    return this.areaOf(this.activeSection) === id;
+  }
+
+  tabLabel(tab: { id: AdminSection; label: string }): string {
+    return tab.id === 'clases' ? 'Tipos de ' + this.business.lower(this.business.settings().classTerm) : tab.label;
+  }
+
+  /** El menú agrupado (Día a día, Gestión, Cuenta). */
+  readonly navGroups = (['dia', 'gestion', 'ajustes'] as NavGroup[]).map((group) => ({
     group,
     label: this.navGroupLabels[group],
     items: this.navigation.filter((item) => item.group === group),
@@ -787,30 +655,25 @@ export class PanelAdmin {
   // ----- Menú lateral plegable (se recuerda en el navegador) -----
 
   /**
-   * En las páginas con mucha información (calendario, horario, grupos, finanzas) el menú
-   * empieza plegado en iconos para dejar sitio; en las demás, abierto. Si el admin lo abre
-   * o lo pliega a mano, se recuerda para esa página.
+   * El menú está siempre abierto, con los nombres a la vista. Quien prefiera solo iconos lo
+   * pliega con el botón de arriba, y se recuerda para todas las páginas.
    */
-  private readonly sideChoices: Partial<Record<AdminSection, boolean>> = this.readSideChoices();
-
-  get sideCollapsed(): boolean {
-    return this.sideChoices[this.activeSection] ?? WIDE_SECTIONS.has(this.activeSection);
-  }
+  sideCollapsed = this.readSideCollapsed();
 
   toggleSide(): void {
-    this.sideChoices[this.activeSection] = !this.sideCollapsed;
+    this.sideCollapsed = !this.sideCollapsed;
     try {
-      localStorage.setItem('pulso_admin_side_by_page', JSON.stringify(this.sideChoices));
+      localStorage.setItem('pulso_admin_side_mini', this.sideCollapsed ? '1' : '0');
     } catch {
       // Sin almacenamiento (modo privado): vale para esta visita
     }
   }
 
-  private readSideChoices(): Partial<Record<AdminSection, boolean>> {
+  private readSideCollapsed(): boolean {
     try {
-      return JSON.parse(localStorage.getItem('pulso_admin_side_by_page') ?? '{}');
+      return localStorage.getItem('pulso_admin_side_mini') === '1';
     } catch {
-      return {};
+      return false;
     }
   }
 
@@ -839,12 +702,22 @@ export class PanelAdmin {
       { kind: 'Acción', label: 'Dar de alta un ' + this.business.lower(this.business.settings().memberTerm), icon: 'user', run: () => { this.selectSection('socios'); this.openNewClientModal(); } },
       { kind: 'Acción', label: 'Crear ' + this.business.lower(this.business.settings().classTerm), icon: 'dumbbell', run: () => { this.selectSection('clases'); this.newClass(); } },
     ];
-    const sections: PaletteItem[] = this.navigation.map((item) => ({
-      kind: this.navGroupLabels[item.group],
-      label: this.navLabel(item),
-      icon: item.icon,
-      run: () => this.selectSection(item.id),
-    }));
+    const sections: PaletteItem[] = [
+      ...this.navigation.map((item) => ({
+        kind: this.navGroupLabels[item.group],
+        label: this.navLabel(item),
+        icon: item.icon,
+        run: () => this.selectSection(item.id),
+      })),
+      ...Object.entries(this.areaTabs).flatMap(([area, tabs]) =>
+        (tabs ?? []).slice(1).map((tab) => ({
+          kind: this.navigation.find((item) => item.id === area)?.label ?? '',
+          label: this.tabLabel(tab),
+          icon: tab.icon,
+          run: () => this.selectSection(tab.id),
+        })),
+      ),
+    ];
     const all = [...sections, ...actions];
     if (!q) return all;
     const members: PaletteItem[] = this.clients
@@ -913,6 +786,7 @@ export class PanelAdmin {
       const requested = params.get('s') as AdminSection | null;
       const section = requested && SECTIONS.includes(requested) ? requested : 'resumen';
       if (section !== this.activeSection) this.activateSection(section);
+      if (section === 'resumen') this.loadHome();
 
       // La ficha de un socio también va en la URL (?s=socios&c=12): atrás vuelve a la lista
       const clientId = section === 'socios' ? Number(params.get('c')) || null : null;
@@ -940,7 +814,11 @@ export class PanelAdmin {
     this.bookingActionError = '';
     this.bookingActionSuccess = '';
 
-    if (section !== 'socios') this.resetClientDetails();
+    if (section !== 'socios') {
+      this.resetClientDetails();
+      this.sociosFilter = null;
+    }
+    if (section !== 'finanzas') this.financeTab = null;
     if (section === 'socios') this.loadClients();
     if (section === 'clases') this.loadClasses();
     if (section === 'cuenta') this.loadAccount();
@@ -1400,12 +1278,6 @@ export class PanelAdmin {
 
   get visibleToClose(): BookingResponse[] {
     return this.showAllToClose ? this.bookingsToClose : this.bookingsToClose.slice(0, this.toClosePreview);
-  }
-
-  /** La próxima sesión de hoy (para la tira de cifras del resumen). */
-  get nextTodaySession(): AgendaSession | null {
-    const key = this.nextTodaySessionKey;
-    return key ? (this.todaySessions.find((item) => item.key === key) ?? null) : null;
   }
 
   /**
@@ -2131,65 +2003,11 @@ export class PanelAdmin {
     return `${year}-${month}-${day}`;
   }
 
-  // ESTADÍSTICAS (basadas en reservas COMPLETADAS)
-
-  get periodLabel(): string {
-    return PERIOD_LABELS[this.statisticsPeriod];
-  }
-
-  private recomputeStatistics(): void {
-    const range = periodRange(this.statisticsPeriod);
-    const buckets = periodBuckets(this.statisticsPeriod, range).map((bucket) => ({
-      ...bucket,
-      bookings: 0,
-      members: new Set<number>(),
-    }));
-
-    this.periodBookings = this._bookings.filter((booking) =>
-      isInRange(booking, range),
-    );
-
-    for (const booking of this.periodBookings) {
-      if (booking.status !== 'COMPLETED') {
-        continue;
-      }
-
-      const time = new Date(booking.startTime).getTime();
-      const bucket = buckets.find((item) => time >= item.start && time < item.end);
-
-      if (bucket) {
-        bucket.bookings++;
-        bucket.members.add(booking.clientId);
-      }
-    }
-
-    this.chartData = buckets.map((bucket) => ({
-      label: bucket.label,
-      bookings: bucket.bookings,
-      members: bucket.members.size,
-    }));
-    this.maxChartBookings = Math.max(1, ...this.chartData.map((item) => item.bookings));
-    this.maxChartMembers = Math.max(1, ...this.chartData.map((item) => item.members));
-  }
-
-  get todayBookings(): BookingResponse[] {
-    return this.memo('todayBookings', [this._bookings, this.minute], () => {
-      const today = this.getLocalDateKey(new Date());
-
-      return this.bookings.filter(
-        (booking) =>
-          this.getDateKey(booking.startTime) === today && booking.status !== 'CANCELLED',
-      );
-    });
-  }
-
-  /** Agenda de hoy por horas; las no presentadas también, para ver el día entero. */
+  /** «jueves, 17 de diciembre» para el título de Inicio. */
   get todayLabel(): string {
     return FMT_TODAY.format(new Date());
   }
 
-
-  /** Próximas reservas a partir de mañana (las de hoy ya salen en la agenda del día). */
   /** Asistencias, faltas y valoración media de cada clase (con las reservas cargadas, últimos 13 meses). */
   get classStats(): Map<number, { attended: number; noShows: number; ratingAvg: number | null; ratings: number }> {
     return this.memo('classStats', [this._bookings], () => {
@@ -2210,116 +2028,273 @@ export class PanelAdmin {
     });
   }
 
-  /** Agenda de hoy agrupada por sesión: una fila por clase y hora. */
-  get todaySessions(): AgendaSession[] {
-    return this.memo('todaySessions', [this.todayBookings], () => groupBySession(this.todayBookings));
-  }
-
-  /** La próxima sesión de hoy que aún no ha empezado. */
-  get nextTodaySessionKey(): string | null {
-    const now = Date.now();
-    return this.todaySessions.find((item) => item.active > 0 && new Date(item.startTime).getTime() > now)?.key ?? null;
-  }
-
-  /** Próximos días, también por sesión (las 5 primeras). */
-  get laterSessions(): AgendaSession[] {
-    return this.memo('laterSessions', [this._bookings, this.minute], () => {
-      const today = this.getLocalDateKey(new Date());
-      const upcoming = this.bookings.filter(
-        (item) =>
-          this.getDateKey(item.startTime) > today && item.status === 'CONFIRMED',
-      );
-      return groupBySession(upcoming).slice(0, 5);
-    });
-  }
-
-  /** «Rocío, Raúl, Mateo y 5 más». */
-  sessionNames(session: AgendaSession): string {
-    const names = session.members.map((item) => item.clientName.split(' ')[0]);
-    return names.length <= 3 ? names.join(', ') : `${names.slice(0, 3).join(', ')} y ${names.length - 3} más`;
-  }
-
   isActive(booking: BookingResponse): boolean {
     return booking.status === 'CONFIRMED';
-  }
-
-  /** Etiquetas del eje del mes: solo algunos días, para que se lean. */
-  showChartLabel(index: number): boolean {
-    return this.chartData.length <= 12 || index === 0 || (index + 1) % 5 === 0;
   }
 
   get toCloseCount(): number {
     return this.bookingsToClose.length;
   }
 
-  get noShowBookings(): number {
-    return this.memo('noShowBookings', [this._bookings], () => {
-      return this.bookings.filter((booking) => booking.status === 'NO_SHOW').length;
+  // ═════════ INICIO: el día a día del gimnasio ═════════
+
+  homeFees: MonthFees | null = null;
+  homeWaitlist: WaitlistEntry[] = [];
+  homeGroups: TrainingGroup[] = [];
+  /** Filtro con el que se abre Socios desde Inicio. */
+  sociosFilter: string | null = null;
+  /** Pestaña con la que se abre Finanzas desde Inicio (las cuotas). */
+  financeTab: string | null = null;
+  /** Lista de quién va a la próxima sesión de cada grupo. */
+  groupAnswersOpen = false;
+  homeCareTab: 'risk' | 'trial' | 'new' = 'risk';
+
+  /** Lo que Inicio necesita además de las reservas: socios, cuotas, lista de espera y grupos. */
+  private loadHome(): void {
+    if (this.clients.length === 0) this.loadClients();
+    this.gymApi.getMonthFees(this.currentMonth()).pipe(refreshView(this.cdr)).subscribe({
+      next: (fees) => (this.homeFees = fees),
+      error: () => (this.homeFees = null),
+    });
+    this.gymApi.getAdminWaitlist().pipe(refreshView(this.cdr)).subscribe({
+      next: (entries) => (this.homeWaitlist = entries),
+      error: () => (this.homeWaitlist = []),
+    });
+    this.gymApi.getGroups().pipe(refreshView(this.cdr)).subscribe({
+      next: (groups) => (this.homeGroups = groups),
+      error: () => (this.homeGroups = []),
     });
   }
 
-  get confirmedBookings(): number {
-    return this.memo('confirmedBookings', [this._bookings], () => {
-      return this.bookings.filter((booking) => booking.status === 'CONFIRMED').length;
+  refreshHome(): void {
+    this.loadBookings();
+    this.loadSchedule();
+    this.loadHome();
+  }
+
+  get homeDate(): Date {
+    return new Date();
+  }
+
+  get greeting(): string {
+    const hour = new Date().getHours();
+    return hour < 14 ? 'Buenos días' : hour < 21 ? 'Buenas tardes' : 'Buenas noches';
+  }
+
+  /** Clases de hoy con su aforo: las mismas que el calendario. */
+  get homeToday(): CalSession[] {
+    return this.sessionsForDay(new Date());
+  }
+
+  get homeLive(): CalSession | null {
+    return this.homeToday.find((s) => this.sessionMoment(s) === 'live') ?? null;
+  }
+
+  get homeNext(): CalSession | null {
+    return this.homeToday.find((s) => this.sessionMoment(s) === 'next') ?? null;
+  }
+
+  /** Las que vienen después de la siguiente (para «Después»). */
+  get homeLater(): CalSession[] {
+    const next = this.homeNext;
+    return next ? this.homeToday.filter((s) => s.startTime > next.startTime).slice(0, 3) : [];
+  }
+
+  get homeTomorrowFirst(): CalSession | null {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    return this.sessionsForDay(tomorrow)[0] ?? null;
+  }
+
+  /** Plazas libres en lo que queda de hoy (las clases con aforo). */
+  get homeFreeSpots(): number {
+    return this.homeToday
+      .filter((s) => this.sessionMoment(s) !== 'past' && s.capacity)
+      .reduce((sum, s) => sum + Math.max(0, (s.capacity ?? 0) - s.members.length), 0);
+  }
+
+  get homeBookedToday(): number {
+    return this.homeToday.reduce((sum, s) => sum + s.members.length, 0);
+  }
+
+  /** «en 25 min», «en 1 h 10 min». */
+  startsIn(session: CalSession): string {
+    const minutes = Math.max(0, Math.round((new Date(session.startTime).getTime() - Date.now()) / 60000));
+    if (minutes < 60) return `en ${minutes} min`;
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    return `en ${hours} h${rest ? ' ' + rest + ' min' : ''}`;
+  }
+
+  /** Lo pendiente, de más a menos urgente. Solo sale lo que tiene algo que hacer. */
+  get homeTasks(): { id: 'close' | 'fees' | 'activate' | 'waitlist' | 'groups' | 'closure'; icon: IconName; title: string; text: string; action: string; tone: 'alert' | 'warn' | 'info' }[] {
+    return this.memo('homeTasks', [this.toCloseCount, this.homeFees, this.homeWaitlist, this.homeGroups, this.clients, this.schedule], () => {
+      const tasks: { id: 'close' | 'fees' | 'activate' | 'waitlist' | 'groups' | 'closure'; icon: IconName; title: string; text: string; action: string; tone: 'alert' | 'warn' | 'info' }[] = [];
+      const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+      if (this.toCloseCount > 0) {
+        tasks.push({ id: 'close', icon: 'check', tone: 'alert', title: 'Pasar lista', action: 'Pasar lista',
+          text: `${plural(this.toCloseCount, 'reserva', 'reservas')} de clases que ya han empezado. ¿Vinieron?` });
+      }
+      const fees = this.homeFees;
+      if (fees && fees.pendingCount > 0) {
+        const month = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(new Date(fees.month + '-01T12:00'));
+        tasks.push({ id: 'fees', icon: 'euro', tone: 'warn', title: 'Cuotas sin cobrar', action: 'Ver cuotas',
+          text: `${fees.pendingCount} de ${fees.pendingCount + fees.paidCount} socios no han pagado ${month}.` });
+      }
+      const pending = this.clients.filter((c) => !c.active && !c.blocked).length;
+      if (pending > 0) {
+        tasks.push({ id: 'activate', icon: 'mail', tone: 'info', title: 'Cuentas sin activar', action: 'Ver quiénes',
+          text: `${plural(pending, 'socio no ha', 'socios no han')} entrado todavía en la web.` });
+      }
+      const now = new Date().toISOString().slice(0, 16);
+      const waiting = this.homeWaitlist.filter((e) => e.startTime.slice(0, 16) >= now);
+      if (waiting.length > 0) {
+        const classes = new Set(waiting.map((e) => e.classId + e.startTime)).size;
+        tasks.push({ id: 'waitlist', icon: 'clock', tone: 'info', title: 'Lista de espera', action: 'Ver calendario',
+          text: `${plural(waiting.length, 'socio espera', 'socios esperan')} plaza en ${plural(classes, 'clase', 'clases')}.` });
+      }
+      const unanswered = this.homeGroups.filter((g) => g.active && g.nextSession).reduce((sum, g) => sum + g.nextAnswers.pending, 0);
+      if (unanswered > 0) {
+        tasks.push({ id: 'groups', icon: 'users', tone: 'info', title: 'Grupos sin responder', action: 'Ver quién va',
+          text: `${plural(unanswered, 'socio no ha dicho si va', 'socios no han dicho si van')} a la próxima sesión de su grupo.` });
+      }
+      const today = this.getLocalDateKey(new Date());
+      const limit = new Date();
+      limit.setDate(limit.getDate() + 14);
+      const soon = (this.schedule?.closures ?? [])
+        .filter((c) => (c.endDate ?? c.startDate) >= today && c.startDate <= this.getLocalDateKey(limit))
+        .sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
+      if (soon) {
+        const fmt = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+        const from = fmt.format(new Date(soon.startDate + 'T12:00'));
+        const to = soon.endDate && soon.endDate !== soon.startDate ? ' al ' + fmt.format(new Date(soon.endDate + 'T12:00')) : '';
+        tasks.push({ id: 'closure', icon: 'calendar', tone: 'info', title: soon.startDate <= today ? 'Hoy está cerrado' : 'Próximo día cerrado', action: 'Ver apertura',
+          text: `${to ? 'Del ' : 'El '}${from}${to}${soon.reason ? ': ' + soon.reason : ''}.` });
+      }
+      return tasks;
     });
   }
 
-  get cancelledBookings(): number {
-    return this.memo('cancelledBookings', [this._bookings], () => {
-      return this.bookings.filter((booking) => booking.status === 'CANCELLED').length;
+  runHomeTask(id: 'close' | 'fees' | 'activate' | 'waitlist' | 'groups' | 'closure'): void {
+    switch (id) {
+      case 'close':
+        document.getElementById('por-cerrar')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      case 'fees':
+        this.financeTab = 'cuotas';
+        return this.selectSection('finanzas');
+      case 'activate':
+        return this.openSocios('pending');
+      case 'waitlist':
+        return this.selectSection('reservas');
+      case 'groups':
+        this.groupAnswersOpen = true;
+        return;
+      case 'closure':
+        return this.selectSection('apertura');
+    }
+  }
+
+  /** La próxima sesión de cada grupo activo y lo que ha respondido cada socio (primero los que no). */
+  get homeGroupAnswers(): {
+    group: TrainingGroup;
+    start: string;
+    className: string;
+    rows: { booking: BookingResponse; answer: 'going' | 'not' | 'pending' }[];
+    going: number;
+    notGoing: number;
+    pending: number;
+  }[] {
+    return this.memo('homeGroupAnswers', [this.homeGroups, this._bookings], () => {
+      const order = { pending: 0, not: 1, going: 2 };
+      return this.homeGroups
+        .filter((g) => g.active && g.nextSession)
+        .map((g) => {
+          const key = g.nextSession!.slice(0, 16);
+          const rows = this.bookings
+            .filter((b) => b.groupId === g.id && b.startTime.slice(0, 16) === key && !b.cancelledByGym)
+            .map((booking) => ({
+              booking,
+              answer: (booking.attendanceConfirmed === false || booking.status === 'CANCELLED'
+                ? 'not'
+                : booking.attendanceConfirmed ? 'going' : 'pending') as 'going' | 'not' | 'pending',
+            }))
+            .sort((a, b) => order[a.answer] - order[b.answer] || a.booking.clientName.localeCompare(b.booking.clientName, 'es'));
+          return {
+            group: g,
+            start: g.nextSession!,
+            className: rows[0]?.booking.className ?? g.slots[0]?.className ?? '',
+            rows,
+            going: rows.filter((r) => r.answer === 'going').length,
+            notGoing: rows.filter((r) => r.answer === 'not').length,
+            pending: rows.filter((r) => r.answer === 'pending').length,
+          };
+        })
+        .filter((item) => item.rows.length > 0)
+        .sort((a, b) => b.pending - a.pending || a.start.localeCompare(b.start));
     });
   }
 
-  get completedBookings(): number {
-    return this.memo('completedBookings', [this._bookings], () => {
-      return this.bookings.filter((booking) => booking.status === 'COMPLETED').length;
+  /** «Hoy», «Mañana» o «Lunes, 21 de diciembre» para la próxima sesión de un grupo. */
+  groupDayLabel(start: string): string {
+    const key = start.slice(0, 10);
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    if (key === this.getLocalDateKey(new Date())) return 'Hoy';
+    if (key === this.getLocalDateKey(tomorrow)) return 'Mañana';
+    return this.formatDate(start);
+  }
+
+  /** Abre Socios con un filtro puesto (en riesgo, en prueba…). */
+  openSocios(filter: string | null): void {
+    this.sociosFilter = filter;
+    this.selectSection('socios');
+  }
+
+  /** Socios a los que conviene escribir: en riesgo de baja, en prueba y nuevos. */
+  get homeCare(): Record<'risk' | 'trial' | 'new', { client: AdminClient; detail: string }[]> {
+    return this.memo('homeCare', [this._bookings, this.clients, this.minute], () => {
+      const now = Date.now();
+      const stats = new Map<number, { visits: number; last: string; next: string }>();
+      for (const item of this.bookings) {
+        let entry = stats.get(item.clientId);
+        if (!entry) stats.set(item.clientId, (entry = { visits: 0, last: '', next: '' }));
+        if (item.status === 'COMPLETED') {
+          entry.visits++;
+          if (item.startTime > entry.last) entry.last = item.startTime;
+        } else if (item.status === 'CONFIRMED' && new Date(item.endTime).getTime() > now && (!entry.next || item.startTime < entry.next)) {
+          entry.next = item.startTime;
+        }
+      }
+      const ago = (days: number) => (days <= 0 ? 'hoy' : days === 1 ? 'ayer' : `hace ${days} días`);
+      const risk: { client: AdminClient; detail: string; days: number }[] = [];
+      const trial: { client: AdminClient; detail: string }[] = [];
+      const fresh: { client: AdminClient; detail: string; days: number }[] = [];
+      for (const client of this.clients) {
+        if (client.blocked) continue;
+        const s = stats.get(client.id) ?? { visits: 0, last: '', next: '' };
+        if (isAtRisk(s.visits, s.last, s.next)) {
+          const days = daysAgo(s.last);
+          risk.push({ client, days, detail: `No viene desde ${ago(days)} · ${s.visits} clases hechas` });
+        }
+        if (client.plan === 'PRUEBA') {
+          trial.push({ client, detail: s.next ? 'Tiene clase reservada' : s.last ? `Vino ${ago(daysAgo(s.last))}` : 'Aún no ha venido a ninguna clase' });
+        }
+        const joined = daysAgo(client.createdAt);
+        if (joined <= NEW_DAYS) {
+          fresh.push({ client, days: joined, detail: `Alta ${ago(joined)} · ${s.visits ? s.visits + ' clases' : 'aún sin venir'}` });
+        }
+      }
+      return {
+        risk: risk.sort((a, b) => a.days - b.days),
+        trial,
+        new: fresh.sort((a, b) => a.days - b.days),
+      };
     });
   }
 
-  get periodTotalBookings(): number {
-    return this.memo('periodTotalBookings', [this.periodBookings], () => {
-      return this.periodBookings.length;
-    });
-  }
-
-  get periodCompletedBookings(): number {
-    return this.memo('periodCompletedBookings', [this.periodBookings], () => {
-      return this.periodBookings.filter((booking) => booking.status === 'COMPLETED')
-        .length;
-    });
-  }
-
-  get periodCancelledBookings(): number {
-    return this.memo('periodCancelledBookings', [this.periodBookings], () => {
-      return this.periodBookings.filter((booking) => booking.status === 'CANCELLED')
-        .length;
-    });
-  }
-
-  /** Socios distintos que vinieron al menos a una clase en el periodo. */
-  get periodActiveMembers(): number {
-    return this.memo('periodActiveMembers', [this.periodBookings], () =>
-      new Set(this.periodBookings.filter((a) => a.status === 'COMPLETED').map((a) => a.clientId)).size,
-    );
-  }
-
-  get periodClassesPerMember(): number {
-    return this.periodActiveMembers ? this.periodCompletedBookings / this.periodActiveMembers : 0;
-  }
-
-  get periodNoShowRate(): number {
-    return this.memo('periodNoShowRate', [this.periodBookings], () => {
-      const closed = this.periodBookings.filter((a) => a.status === 'COMPLETED' || a.status === 'NO_SHOW');
-      return closed.length ? (closed.filter((a) => a.status === 'NO_SHOW').length / closed.length) * 100 : 0;
-    });
-  }
-
-  get periodCancellationRate(): number {
-    return this.memo('periodCancellationRate', [this.periodBookings], () => {
-      return this.periodTotalBookings > 0
-        ? (this.periodCancelledBookings / this.periodTotalBookings) * 100
-        : 0;
-    });
+  initialsOf(name: string): string {
+    return initials(name);
   }
 
   // FORMATO
@@ -2378,7 +2353,7 @@ function timeToMinutes(time: string): number {
 
 /** Una sesión de la agenda del resumen con los socios apuntados. */
 /** Una sesión del calendario: clase, hora, aforo y quién ha reservado. */
-type CalendarView = 'day' | 'week' | 'month' | 'year' | 'list';
+type CalendarView = 'day' | 'week' | 'month' | 'list';
 
 /** Un día en la vista de mes o de año. */
 interface CalMonthDay {
@@ -2407,32 +2382,5 @@ interface CalSession {
   toClose: number;
   /** Grupos de entreno con plazas en esta sesión. */
   groups: string[];
-  /** Columna dentro del día cuando hay varias a la vez, y cuántas hay. */
-  lane: number;
-  lanes: number;
 }
 
-interface AgendaSession {
-  key: string;
-  startTime: string;
-  className: string;
-  coach: string | null;
-  members: BookingResponse[];
-  /** Reservas aún vivas (pendientes o confirmadas). */
-  active: number;
-}
-
-function groupBySession(items: BookingResponse[]): AgendaSession[] {
-  const groups = new Map<string, AgendaSession>();
-  for (const item of items) {
-    const key = `${item.classId}|${item.startTime.slice(0, 16)}`;
-    let group = groups.get(key);
-    if (!group) {
-      group = { key, startTime: item.startTime, className: item.className, coach: item.coach ?? null, members: [], active: 0 };
-      groups.set(key, group);
-    }
-    group.members.push(item);
-    if (item.status === 'CONFIRMED') group.active++;
-  }
-  return [...groups.values()].sort((a, b) => a.startTime.localeCompare(b.startTime));
-}

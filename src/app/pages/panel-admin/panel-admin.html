@@ -10,7 +10,7 @@
     </div>
 
     <button type="button" class="side-search" (click)="openPalette()" title="Buscar (Ctrl + K)">
-      <app-icon name="search" /><span>Buscar…</span><kbd>{{ isMac ? '⌘' : 'Ctrl' }} K</kbd>
+      <app-icon name="search" /><span>Buscar socio o sección…</span>
     </button>
 
     <button type="button" class="side-new" (click)="openNewBookingModal()" title="Nueva reserva">
@@ -24,8 +24,8 @@
           <button
             type="button"
             class="side-link"
-            [class.active]="activeSection === item.id"
-            [attr.aria-current]="activeSection === item.id ? 'page' : null"
+            [class.active]="navActive(item.id)"
+            [attr.aria-current]="navActive(item.id) ? 'page' : null"
             [title]="navLabel(item)"
             (click)="selectSection(item.id)"
           >
@@ -62,6 +62,18 @@
   </header>
 
   <main class="admin-main">
+    <!-- Pestañas de la página (Calendario y Grupos agrupan varias) -->
+    @if (currentTabs.length) {
+      <div class="area-tabs" role="group" aria-label="Apartados de esta página">
+        @for (tab of currentTabs; track tab.id) {
+          <button type="button" [class.active]="activeSection === tab.id" [attr.aria-current]="activeSection === tab.id ? 'page' : null"
+            (click)="selectSection(tab.id)">
+            <app-icon [name]="tab.icon" />{{ tabLabel(tab) }}
+          </button>
+        }
+      </div>
+    }
+
     @if (bookingsError) {
       <div class="notice notice-error" role="alert">
         {{ bookingsError }}
@@ -83,55 +95,103 @@
 
     <!-- ═════════ RESUMEN ═════════ -->
     @if (activeSection === 'resumen') {
-      <div class="page-heading">
+      <div class="page-heading home-heading">
         <div>
+          <p class="home-hello">{{ greeting }}</p>
           <h1 class="first-upper">{{ todayLabel }}</h1>
           <p>
-            {{ todayBookings.length }} {{ todayBookings.length === 1 ? 'reserva' : 'reservas' }} hoy
+            {{ homeToday.length }} {{ homeToday.length === 1 ? 'clase' : 'clases' }} · {{ homeBookedToday }}
+            {{ homeBookedToday === 1 ? 'reserva' : 'reservas' }}
+            @if (homeFreeSpots > 0) { · {{ homeFreeSpots }} plazas libres en lo que queda de día }
           </p>
         </div>
-        <ng-container [ngTemplateOutlet]="refreshBookings" />
+        <div class="home-actions">
+          <button type="button" class="btn" (click)="selectSection('socios'); openNewClientModal()"><app-icon name="user" />Nuevo socio</button>
+          <button type="button" class="btn btn-primary" (click)="openNewBookingModal()"><app-icon name="plus" />Nueva reserva</button>
+          <button type="button" class="btn btn-icon" (click)="refreshHome()" [disabled]="loadingBookings" aria-label="Actualizar" title="Actualizar"><app-icon name="refresh" /></button>
+        </div>
       </div>
 
       @if (loadingBookings && bookings.length === 0) {
         <div class="card empty-state">
           <span class="spinner"></span>
-          <p>Estamos consultando las reservas registradas.</p>
+          <p>Cargando el día…</p>
         </div>
       } @else {
-        <!-- Hoy de un vistazo -->
-        <section class="today-strip" aria-label="Hoy de un vistazo">
-          <button type="button" class="today-tile" (click)="selectSection('reservas')">
-            <span class="side-ico"><app-icon name="calendar" /></span>
-            <span><small>Reservas hoy</small><strong class="num">{{ todayBookings.length }}</strong></span>
-          </button>
-          <div class="today-tile">
-            <span class="side-ico"><app-icon name="grid" /></span>
-            <span><small>Sesiones hoy</small><strong class="num">{{ todaySessions.length }}</strong></span>
-          </div>
-          <div class="today-tile wide">
-            <span class="side-ico"><app-icon name="clock" /></span>
-            @if (nextTodaySession; as next) {
-              <span><small>Siguiente</small><strong><span class="num">{{ formatTime(next.startTime) }}</span> · {{ next.className }}</strong></span>
+        <!-- AHORA: la clase en marcha o la siguiente, como la pizarra de recepción -->
+        <section class="now-board" aria-label="Ahora en el gimnasio">
+          <div class="now-main">
+            @if (homeLive; as live) {
+              <span class="now-tag live"><i></i>Ahora en sala</span>
+              <h2>{{ live.className }}</h2>
+              <p>{{ formatTime(live.startTime) }}–{{ formatTime(live.endTime) }}{{ live.coach ? ' · ' + live.coach : '' }}{{ live.room ? ' · ' + live.room : '' }}</p>
+              <div class="now-occ">
+                <span class="cal-fill big" [attr.data-tone]="sessionTone(live)"><i [style.width.%]="sessionFill(live)"></i></span>
+                <b>{{ live.members.length }}{{ live.capacity ? ' de ' + live.capacity : '' }} {{ live.capacity ? 'plazas' : 'socios' }}</b>
+              </div>
+              <button type="button" class="btn now-btn" (click)="openSession(live)"><app-icon name="check" />Pasar lista</button>
+            } @else if (homeNext; as next) {
+              <span class="now-tag">Siguiente clase · {{ startsIn(next) }}</span>
+              <h2>{{ next.className }}</h2>
+              <p>{{ formatTime(next.startTime) }}–{{ formatTime(next.endTime) }}{{ next.coach ? ' · ' + next.coach : '' }}{{ next.room ? ' · ' + next.room : '' }}</p>
+              <div class="now-occ">
+                <span class="cal-fill big" [attr.data-tone]="sessionTone(next)"><i [style.width.%]="sessionFill(next)"></i></span>
+                <b>{{ next.members.length }}{{ next.capacity ? ' de ' + next.capacity : '' }} {{ next.capacity ? 'plazas' : 'socios' }}</b>
+              </div>
+              <button type="button" class="btn now-btn" (click)="openSession(next)"><app-icon name="users" />Ver quién viene</button>
             } @else {
-              <span><small>Siguiente</small><strong>No quedan sesiones hoy</strong></span>
+              <span class="now-tag">Hoy</span>
+              <h2>No quedan clases hoy</h2>
+              @if (homeTomorrowFirst; as first) {
+                <p>Mañana se empieza a las {{ formatTime(first.startTime) }} con {{ first.className }}{{ first.coach ? ' (' + first.coach + ')' : '' }}.</p>
+              }
             }
           </div>
-          <div class="today-tile close-tile" [class.alert]="toCloseCount > 0">
-            <span class="side-ico"><app-icon name="check" /></span>
-            <span><small>Por cerrar</small><strong class="num">{{ toCloseCount }}</strong></span>
-          </div>
+          @if (homeLive ? homeNext : homeLater.length) {
+            <div class="now-after">
+              <small>Después</small>
+              <ul>
+                @for (session of homeLive ? [homeNext!].concat(homeLater).slice(0, 3) : homeLater; track session.key) {
+                  <li>
+                    <button type="button" (click)="openSession(session)">
+                      <span class="num">{{ formatTime(session.startTime) }}</span>
+                      <strong>{{ session.className }}</strong>
+                      <em>{{ session.members.length }}{{ session.capacity ? '/' + session.capacity : '' }}</em>
+                    </button>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+        </section>
+
+        <!-- PENDIENTE -->
+        <section class="home-block">
+          <h2>Pendiente</h2>
+          @if (homeTasks.length) {
+            <div class="task-grid">
+              @for (task of homeTasks; track task.id) {
+                <button type="button" class="task" [attr.data-tone]="task.tone" (click)="runHomeTask(task.id)">
+                  <span class="task-ico"><app-icon [name]="task.icon" /></span>
+                  <span class="task-text"><strong>{{ task.title }}</strong><small>{{ task.text }}</small></span>
+                  <span class="task-go">{{ task.action }}<app-icon name="right" /></span>
+                </button>
+              }
+            </div>
+          } @else {
+            <div class="card all-done"><app-icon name="check" /><p><strong>Todo al día.</strong> No hay nada pendiente.</p></div>
+          }
         </section>
 
         @if (bookingsToClose.length > 0) {
-          <section class="card to-close">
+          <section class="card to-close" id="por-cerrar">
             <div class="card-heading">
               <div>
-                <h2>Reservas por cerrar ({{ toCloseCount }})</h2>
-                <p>Ya han empezado. ¿Vino el socio? Si no haces nada, se completan solas a las 00:00.</p>
+                <h2>Pasar lista ({{ toCloseCount }})</h2>
+                <p>Ya han empezado. Marca a quien no vino; si no haces nada, se dan por completadas a las 00:00.</p>
               </div>
               <button type="button" class="btn btn-primary" (click)="completeAllToClose()" [disabled]="closingAll">
-                <app-icon name="check" />{{ closingAll ? 'Cerrando…' : 'Todas completadas' }}
+                <app-icon name="check" />{{ closingAll ? 'Cerrando…' : 'Vinieron todos' }}
               </button>
             </div>
             <ul class="rows">
@@ -147,37 +207,39 @@
           </section>
         }
 
-        <div class="grid-2 today-grid">
+        <div class="grid-2 home-grid">
+          <!-- CLASES DE HOY -->
           <section class="card">
             <div class="card-heading">
-              <h2>Agenda de hoy</h2>
-              <button type="button" class="link-button" (click)="selectSection('reservas')">Ver calendario</button>
+              <h2>Clases de hoy</h2>
+              <button type="button" class="link-button" (click)="selectSection('reservas')">Abrir calendario</button>
             </div>
-            @if (todayBookings.length === 0) {
-              <div class="empty-state">
-                <app-icon name="calendar" />
-                <p>No hay reservas hoy.</p>
-              </div>
+            @for (notice of dayNotices(homeDate); track notice) {
+              <p class="wa-notice">{{ notice }}</p>
+            }
+            @if (homeToday.length === 0) {
+              <div class="empty-state"><app-icon name="calendar" /><p>Hoy no hay clases en el horario.</p></div>
             } @else {
-              <ol class="day-list">
-                @for (session of todaySessions; track session.key) {
+              <ol class="home-classes">
+                @for (session of homeToday; track session.key) {
                   <li>
-                    <button
-                      type="button"
-                      [class.next]="session.key === nextTodaySessionKey"
-                      [class.done]="session.active === 0"
-                      (click)="selectCalendarBooking(session.members[0])"
-                      [title]="sessionNames(session)"
-                    >
-                      <span class="day-time num">{{ formatTime(session.startTime) }}</span>
-                      <span class="row-main">
+                    <button type="button" [attr.data-tone]="sessionTone(session)" [attr.data-moment]="sessionMoment(session)" (click)="openSession(session)">
+                      <span class="hc-time num">{{ formatTime(session.startTime) }}</span>
+                      <span class="hc-main">
                         <strong>{{ session.className }}</strong>
-                        <small>{{ session.coach ? session.coach + ' · ' : '' }}{{ session.members.length }} {{ session.members.length === 1 ? 'socio' : 'socios' }}</small>
+                        <small>{{ session.coach }}{{ session.groups.length ? ' · Grupo ' + session.groups.join(', ') : '' }}</small>
                       </span>
-                      @if (session.key === nextTodaySessionKey) {
-                        <span class="chip next-chip">Siguiente</span>
+                      <span class="hc-occ">
+                        <span class="cal-fill"><i [style.width.%]="sessionFill(session)"></i></span>
+                        <b>{{ session.members.length }}{{ session.capacity ? '/' + session.capacity : '' }}</b>
+                      </span>
+                      @if (sessionMoment(session) === 'live') {
+                        <em class="hc-flag live">Ahora</em>
+                      } @else if (session.toClose) {
+                        <em class="hc-flag">Pasar lista</em>
+                      } @else if (session.capacity && session.members.length >= session.capacity) {
+                        <em class="hc-flag full">Completa</em>
                       }
-                      <app-icon name="right" />
                     </button>
                   </li>
                 }
@@ -185,137 +247,57 @@
             }
           </section>
 
+          <!-- SOCIOS A CUIDAR -->
           <section class="card">
             <div class="card-heading">
-              <h2>Próximos días</h2>
-              <button type="button" class="link-button" (click)="selectSection('reservas')">Ver agenda</button>
-            </div>
-            @if (laterSessions.length === 0) {
-              <div class="empty-state">
-                <app-icon name="calendar" />
-                <p>Las reservas futuras aparecerán aquí en cuanto los socios reserven.</p>
+              <div>
+                <h2>Socios a los que escribir</h2>
+                <p>Una llamada o un mensaje a tiempo evita bajas.</p>
               </div>
+            </div>
+            <div class="care-tabs" role="tablist" aria-label="Socios a los que escribir">
+              <button type="button" role="tab" [attr.aria-selected]="homeCareTab === 'risk'" [class.active]="homeCareTab === 'risk'" (click)="homeCareTab = 'risk'">Dejan de venir <span>{{ homeCare.risk.length }}</span></button>
+              <button type="button" role="tab" [attr.aria-selected]="homeCareTab === 'trial'" [class.active]="homeCareTab === 'trial'" (click)="homeCareTab = 'trial'">En prueba <span>{{ homeCare.trial.length }}</span></button>
+              <button type="button" role="tab" [attr.aria-selected]="homeCareTab === 'new'" [class.active]="homeCareTab === 'new'" (click)="homeCareTab = 'new'">Nuevos <span>{{ homeCare.new.length }}</span></button>
+            </div>
+            <p class="care-hint">
+              @switch (homeCareTab) {
+                @case ('risk') { Venían a menudo y llevan más de dos semanas sin venir ni reservar. }
+                @case ('trial') { Con la prueba gratuita: buen momento para ofrecerles un plan. }
+                @case ('new') { Dados de alta este último mes: una bienvenida ayuda a que se queden. }
+              }
+            </p>
+            @if (loadingClients && clients.length === 0) {
+              <div class="empty-state"><span class="spinner"></span></div>
             } @else {
-              <ol class="day-list">
-                @for (session of laterSessions; track session.key) {
+              <ul class="care-list">
+                @for (item of homeCare[homeCareTab].slice(0, 6); track item.client.id) {
                   <li>
-                    <button type="button" (click)="selectCalendarBooking(session.members[0])" [title]="sessionNames(session)">
-                      <span class="day-time">
-                        <small>{{ getWeekdayShort(session.startTime) }} {{ getDayNumber(session.startTime) }}</small>
-                        <span class="num">{{ formatTime(session.startTime) }}</span>
-                      </span>
-                      <span class="row-main">
-                        <strong>{{ session.className }}</strong>
-                        <small>{{ session.coach ? session.coach + ' · ' : '' }}{{ session.members.length }} {{ session.members.length === 1 ? 'socio' : 'socios' }}</small>
-                      </span>
-                      <app-icon name="right" />
+                    <button type="button" (click)="openClientDetails(item.client)">
+                      <span class="care-avatar">{{ initialsOf(item.client.name) }}</span>
+                      <span class="care-main"><strong>{{ item.client.name }}</strong><small>{{ item.detail }}</small></span>
+                      @if (item.client.phone) {
+                        <a class="care-call" [href]="'tel:' + item.client.phone" (click)="$event.stopPropagation()" title="Llamar"><app-icon name="phone" /></a>
+                      }
+                      <a class="care-call" [href]="'mailto:' + item.client.email" (click)="$event.stopPropagation()" title="Escribir un correo"><app-icon name="mail" /></a>
                     </button>
                   </li>
+                } @empty {
+                  <li class="care-empty">
+                    @switch (homeCareTab) {
+                      @case ('risk') { Nadie ha dejado de venir. }
+                      @case ('trial') { No hay nadie en prueba ahora mismo. }
+                      @case ('new') { No hay altas este último mes. }
+                    }
+                  </li>
                 }
-              </ol>
+              </ul>
+              @if (homeCare[homeCareTab].length > 6) {
+                <button type="button" class="show-more" (click)="openSocios(homeCareTab)">Ver los {{ homeCare[homeCareTab].length }}</button>
+              }
             }
           </section>
         </div>
-
-        <!-- RENDIMIENTO -->
-        <div class="section-heading">
-          <h2>Rendimiento</h2>
-          <div class="segmented" role="group" aria-label="Periodo de estadísticas">
-            <button type="button" [class.active]="statisticsPeriod === 'week'" (click)="statisticsPeriod = 'week'">Semana</button>
-            <button type="button" [class.active]="statisticsPeriod === 'month'" (click)="statisticsPeriod = 'month'">Mes</button>
-            <button type="button" [class.active]="statisticsPeriod === 'quarter'" (click)="statisticsPeriod = 'quarter'">Trimestre</button>
-            <button type="button" [class.active]="statisticsPeriod === 'year'" (click)="statisticsPeriod = 'year'">Año</button>
-          </div>
-        </div>
-
-        <section class="stats">
-          <article class="stat">
-            <span>Socios activos</span>
-            <strong>{{ periodActiveMembers }}</strong>
-            <small>Vinieron al menos a una clase</small>
-          </article>
-          <article class="stat">
-            <span>Reservas completadas</span>
-            <strong>{{ periodCompletedBookings }}</strong>
-            <small>de {{ periodTotalBookings }} del periodo</small>
-          </article>
-          <article class="stat">
-            <span>Clases por socio</span>
-            <strong>{{ periodClassesPerMember | number: '1.0-1' }}</strong>
-            <small>Media de los que vienen</small>
-          </article>
-          <article class="stat">
-            <span>Faltas</span>
-            <strong>{{ periodNoShowRate | number: '1.0-1' }} %</strong>
-            <small>De las clases ya cerradas</small>
-          </article>
-          <article class="stat">
-            <span>Cancelaciones</span>
-            <strong>{{ periodCancellationRate | number: '1.0-1' }} %</strong>
-            <small>{{ periodCancelledBookings }} de {{ periodTotalBookings }} reservas</small>
-          </article>
-        </section>
-
-        <div class="grid-2">
-          <article class="card">
-            <div class="card-heading">
-              <div>
-                <h2>Socios que vienen</h2>
-                <p>{{ periodLabel }}</p>
-              </div>
-            </div>
-            @if (periodActiveMembers === 0) {
-              <div class="empty-state"><p>Nadie ha venido todavía en este periodo.</p></div>
-            } @else {
-              <div class="bars">
-                @for (item of chartData; track item.label; let i = $index) {
-                  <div class="bar" [title]="item.label + ': ' + item.members + ' socios'">
-                    <span><i class="bar-gold" [style.height.%]="(item.members / maxChartMembers) * 100"></i></span>
-                    <small>{{ showChartLabel(i) ? item.label : '' }}</small>
-                  </div>
-                }
-              </div>
-            }
-          </article>
-
-          <article class="card">
-            <div class="card-heading">
-              <div>
-                <h2>Reservas completadas</h2>
-                <p>{{ periodLabel }}</p>
-              </div>
-            </div>
-            @if (periodCompletedBookings === 0) {
-              <div class="empty-state"><p>Todavía no hay reservas completadas en este periodo.</p></div>
-            } @else {
-              <div class="bars">
-                @for (item of chartData; track item.label; let i = $index) {
-                  <div class="bar" [title]="item.label + ': ' + item.bookings + ' completadas'">
-                    <span><i [style.height.%]="(item.bookings / maxChartBookings) * 100"></i></span>
-                    <small>{{ showChartLabel(i) ? item.label : '' }}</small>
-                  </div>
-                }
-              </div>
-            }
-          </article>
-        </div>
-
-        <!-- ESTADO DE LAS RESERVAS -->
-        <div class="section-heading">
-          <h2>Todas las reservas</h2>
-          <button type="button" class="btn btn-sm" (click)="selectSection('finanzas')">Abrir finanzas</button>
-        </div>
-        <section class="stats">
-          <article class="stat"><span>Por cerrar</span><strong>{{ toCloseCount }}</strong></article>
-          <article class="stat"><span>Confirmadas</span><strong>{{ confirmedBookings }}</strong></article>
-          <article class="stat"><span>Completadas</span><strong>{{ completedBookings }}</strong></article>
-          <article class="stat"><span>Canceladas</span><strong>{{ cancelledBookings }}</strong></article>
-          <article class="stat"><span>No presentadas</span><strong>{{ noShowBookings }}</strong></article>
-        </section>
-        <p class="hint footnote">
-          Si nadie las cierra, las reservas se marcan como asistidas a las 00:00 del día siguiente. Si el socio
-          cancela con menos de 2 horas de antelación, la plaza se libera pero la clase cuenta en su plan.
-        </p>
       }
     }
 
@@ -333,7 +315,6 @@
             <button type="button" [class.active]="calendarView === 'day'" (click)="setCalendarView('day')">Día</button>
             <button type="button" [class.active]="calendarView === 'week'" (click)="setCalendarView('week')">Semana</button>
             <button type="button" [class.active]="calendarView === 'month'" (click)="setCalendarView('month')">Mes</button>
-            <button type="button" [class.active]="calendarView === 'year'" (click)="setCalendarView('year')">Año</button>
             <button type="button" [class.active]="calendarView === 'list'" (click)="setCalendarView('list')">Lista</button>
           </div>
           <ng-container [ngTemplateOutlet]="refreshBookings" />
@@ -363,62 +344,55 @@
           </div>
         }
 
-        <!-- SEMANA: cada bloque es una sesión con su ocupación -->
+        <!-- SEMANA: una columna por día con sus clases en tarjetas, de la primera a la última -->
         @if (calendarView === 'week') {
-          <section class="card cal cal-week">
-            <div class="cal-grid" [style.--days]="calendarDays.length">
-              <div class="cal-corner"></div>
-              @for (day of calendarDays; track getLocalDateKey(day)) {
-                <button type="button" class="cal-day" [class.today]="isToday(day)" (click)="selectCalendarDate(day)">
-                  <span>{{ getWeekdayShort(getLocalDateKey(day)) }}</span>
+          <section class="week-agenda" [style.--days]="calendarDays.length">
+            @for (day of calendarDays; track getLocalDateKey(day)) {
+              <div class="wa-day" [class.today]="isToday(day)">
+                <button type="button" class="wa-head" (click)="selectCalendarDate(day)" title="Ver el día entero">
+                  <span class="wa-weekday">{{ getWeekdayShort(getLocalDateKey(day)) }}</span>
                   <strong class="num">{{ day.getDate() }}</strong>
+                  <small>{{ bookingsForDay(day).length }} {{ bookingsForDay(day).length === 1 ? 'reserva' : 'reservas' }}</small>
                 </button>
-              }
-
-              <div class="cal-hours">
-                @for (hour of calendarHours; track hour) {
-                  <div [style.height.px]="hourPx"><span class="num">{{ hour.toString().padStart(2, '0') }}:00</span></div>
+                @for (notice of dayNotices(day); track $index) {
+                  <p class="wa-notice">{{ notice }}</p>
                 }
-              </div>
-
-              @for (day of calendarDays; track getLocalDateKey(day)) {
-                <div class="cal-column" [style.--hour.px]="hourPx" [style.height.px]="hourPx * calendarHours.length">
-                  @for (band of bandsForDay(day); track $index) {
-                    <div class="cal-band" [class.blocked]="band.blocked" [style.top.px]="band.top" [style.height.px]="band.height">
-                      {{ band.label }}
-                    </div>
-                  }
-                  @if (isToday(day) && nowTop !== null) {
-                    <div class="cal-now" [style.top.px]="nowTop"></div>
-                  }
+                <div class="wa-list">
                   @for (session of sessionsForDay(day); track session.key) {
-                    <button
-                      type="button"
-                      class="cal-session"
-                      [class.compact]="session.lanes > 1 || sessionHeight(session) < 56"
-                      [attr.data-tone]="sessionTone(session)"
-                      [class.has-group]="session.groups.length > 0"
-                      [style.top.px]="sessionTop(session)"
-                      [style.height.px]="sessionHeight(session)"
-                      [style.left]="'calc(' + (session.lane * 100) / session.lanes + '% + 2px)'"
-                      [style.width]="'calc(' + 100 / session.lanes + '% - 4px)'"
-                      [title]="formatTime(session.startTime) + ' · ' + session.className + ' · ' + session.members.length + (session.capacity ? '/' + session.capacity : '') + ' plazas'"
-                      (click)="openSession(session)"
-                    >
-                      <strong>{{ session.className }}</strong>
-                      <span class="num">{{ formatTime(session.startTime) }}</span>
-                      @if (session.groups.length) {
-                        <span class="cal-group"><app-icon name="users" />{{ session.groups.join(', ') }}</span>
-                      }
-                      <span class="cal-fill"><i [style.width.%]="sessionFill(session)"></i></span>
-                      <span class="cal-count num">
-                        @if (session.format === 'PERSONAL') {1 a 1 · }{{ session.members.length }}{{ session.capacity ? '/' + session.capacity : '' }}
+                    <button type="button" class="wa-session" [attr.data-tone]="sessionTone(session)"
+                      [attr.data-moment]="sessionMoment(session)" (click)="openSession(session)"
+                      [title]="formatTime(session.startTime) + ' · ' + session.className + ' · ' + session.members.length + (session.capacity ? ' de ' + session.capacity : '') + ' plazas'">
+                      <span class="wa-time num">
+                        {{ formatTime(session.startTime) }}
+                        @if (sessionMoment(session) === 'live') {
+                          <em>Ahora</em>
+                        }
                       </span>
+                      <strong class="wa-name">{{ session.className }}</strong>
+                      @if (session.coach) {
+                        <span class="wa-meta">{{ session.coach }}</span>
+                      }
+                      @if (session.groups.length) {
+                        <span class="wa-group"><app-icon name="users" />{{ session.groups.join(', ') }}</span>
+                      }
+                      <span class="wa-occ">
+                        <span class="cal-fill"><i [style.width.%]="sessionFill(session)"></i></span>
+                        <b class="num">{{ session.format === 'PERSONAL' ? '1 a 1 · ' : '' }}{{ session.members.length }}{{ session.capacity ? '/' + session.capacity : '' }}</b>
+                      </span>
+                      @if (session.toClose > 0) {
+                        <span class="wa-flag">{{ session.toClose }} por cerrar</span>
+                      } @else if (sessionTone(session) === 'full') {
+                        <span class="wa-flag full">Completa</span>
+                      }
                     </button>
+                  } @empty {
+                    @if (!dayNotices(day).length) {
+                      <p class="wa-empty">Sin clases</p>
+                    }
                   }
                 </div>
-              }
-            </div>
+              </div>
+            }
           </section>
         }
 
@@ -502,38 +476,14 @@
           </section>
         }
 
-        <!-- AÑO: mapa de calor de reservas por día -->
-        @if (calendarView === 'year') {
-          <section class="year-grid">
-            @for (month of yearMonths; track month.label) {
-              <button type="button" class="card year-month" (click)="openMonth(month.date)">
-                <span class="ym-head"><strong class="first-upper">{{ month.label }}</strong><small class="num">{{ month.total }} reservas</small></span>
-                <span class="ym-days">
-                  @for (week of month.weeks; track week[0].key) {
-                    @for (day of week; track day.key) {
-                      <i [attr.data-heat]="day.inMonth ? heatLevel(day.bookings) : null" [class.out]="!day.inMonth"
-                        [class.today]="isToday(day.date)" [title]="day.inMonth ? day.date.getDate() + ': ' + day.bookings + ' reservas' : ''"></i>
-                    }
-                  }
-                </span>
-              </button>
-            }
-          </section>
-          <div class="cal-foot">
-            <div class="legend heat-legend">
-              <span>Menos</span><i data-heat="0"></i><i data-heat="1"></i><i data-heat="2"></i><i data-heat="3"></i><i data-heat="4"></i><span>Más reservas</span>
-            </div>
-          </div>
-        }
-
         @if (calendarView === 'week') {
           <div class="cal-foot">
             <div class="legend">
               <span><i data-tone="empty"></i>Sin reservas</span>
-              <span><i data-tone="ok"></i>Con plazas</span>
+              <span><i data-tone="ok"></i>Con plazas libres</span>
               <span><i data-tone="high"></i>Casi llena</span>
               <span><i data-tone="full"></i>Completa</span>
-              <span><i data-tone="close"></i>Por cerrar</span>
+              <span><i data-tone="close"></i>Falta cerrar asistencia</span>
             </div>
           </div>
         }
@@ -598,6 +548,7 @@
       @defer (on immediate) {
         <app-admin-socios
           [clients]="clients"
+          [startFilter]="sociosFilter"
           [bookings]="bookings"
           [loading]="loadingClients"
           [error]="clientsError"
@@ -615,8 +566,8 @@
     @if (activeSection === 'clases') {
       <div class="page-heading">
         <div>
-          <h1>Clases</h1>
-          <p>El catálogo del gimnasio. Objetivo, nivel, intensidad y zonas que cargan ayudan a los socios a elegir.</p>
+          <h1>Tipos de clase</h1>
+          <p>Las clases que ofreces (Yoga, Spinning…). Cada sesión del horario semanal es de uno de estos tipos, y así salen en la web.</p>
         </div>
         <div class="heading-actions">
           <button type="button" class="btn btn-refresh" (click)="loadClasses()" [disabled]="loadingClasses"><app-icon name="refresh" /><span>Actualizar</span></button>
@@ -722,7 +673,7 @@
 
     @if (activeSection === 'finanzas') {
       @defer (on immediate) {
-        <app-admin-finanzas [bookings]="bookings" [loading]="loadingBookings" />
+        <app-admin-finanzas [bookings]="bookings" [loading]="loadingBookings" [startTab]="financeTab" />
       } @placeholder {
         <ng-container [ngTemplateOutlet]="moduleLoading" />
       }
@@ -809,8 +760,8 @@
     @for (item of mobileNavigation; track item.id) {
       <button
         type="button"
-        [class.active]="activeSection === item.id"
-        [attr.aria-current]="activeSection === item.id ? 'page' : null"
+        [class.active]="navActive(item.id)"
+        [attr.aria-current]="navActive(item.id) ? 'page' : null"
         (click)="selectSection(item.id)"
       >
         <app-icon [name]="item.icon" />{{ navLabel(item) }}
@@ -827,7 +778,7 @@
   @if (mobileMenuOpen) {
     <dialog appModal class="modal more-menu" aria-label="Más secciones" (dismissed)="closeMobileMenu()">
       @for (item of moreNavigation; track item.id) {
-        <button type="button" class="side-link" [class.active]="activeSection === item.id" (click)="selectSection(item.id)">
+        <button type="button" class="side-link" [class.active]="navActive(item.id)" (click)="selectSection(item.id)">
           <app-icon [name]="item.icon" /><span>{{ navLabel(item) }}</span>
         </button>
       }
@@ -886,6 +837,61 @@
             <button type="button" class="btn btn-primary" (click)="bookIntoSession(session)"><app-icon name="plus" />Añadir a alguien</button>
           }
         }
+      </div>
+    </dialog>
+  }
+
+  <!-- ═════════ GRUPOS: QUIÉN VA A LA PRÓXIMA SESIÓN ═════════ -->
+  @if (groupAnswersOpen) {
+    <dialog appModal class="modal group-answers" aria-labelledby="ga-title" (dismissed)="groupAnswersOpen = false">
+      <header class="sheet-head">
+        <div>
+          <h2 id="ga-title">¿Quién va con su grupo?</h2>
+          <p>La próxima sesión de cada grupo y lo que ha respondido cada socio.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-icon" (click)="groupAnswersOpen = false" aria-label="Cerrar"><app-icon name="close" /></button>
+      </header>
+
+      @for (item of homeGroupAnswers; track item.group.id) {
+        <section class="ga-group">
+          <div class="ga-head">
+            <div>
+              <h3>{{ item.group.name }}</h3>
+              <p class="first-upper">{{ groupDayLabel(item.start) }} · <span class="num">{{ formatTime(item.start) }}</span>{{ item.className ? ' · ' + item.className : '' }}</p>
+            </div>
+            <div class="ga-counts">
+              <span data-answer="going">{{ item.going }} van</span>
+              <span data-answer="not">{{ item.notGoing }} no</span>
+              <span data-answer="pending">{{ item.pending }} sin responder</span>
+            </div>
+          </div>
+          <ul class="ga-list">
+            @for (row of item.rows; track row.booking.id) {
+              <li [attr.data-answer]="row.answer">
+                <span class="care-avatar">{{ initialsOf(row.booking.clientName) }}</span>
+                <button type="button" class="ga-name" (click)="groupAnswersOpen = false; openClientById(row.booking.clientId)">{{ row.booking.clientName }}</button>
+                <span class="ga-chip">{{ row.answer === 'going' ? 'Va' : row.answer === 'not' ? 'No va' : 'Sin responder' }}</span>
+                <span class="ga-contact">
+                  @if (row.answer === 'pending') {
+                    @if (row.booking.clientPhone) {
+                      <a class="care-call" [href]="'tel:' + row.booking.clientPhone" title="Llamar"><app-icon name="phone" /></a>
+                    }
+                    @if (row.booking.clientEmail) {
+                      <a class="care-call" [href]="'mailto:' + row.booking.clientEmail" title="Escribir un correo"><app-icon name="mail" /></a>
+                    }
+                  }
+                </span>
+              </li>
+            }
+          </ul>
+        </section>
+      } @empty {
+        <p class="empty-state">Ningún grupo tiene sesiones por delante.</p>
+      }
+
+      <div class="modal-actions">
+        <button type="button" class="btn" (click)="groupAnswersOpen = false; selectSection('grupos')">Ir a Grupos</button>
+        <button type="button" class="btn btn-primary" (click)="groupAnswersOpen = false">Cerrar</button>
       </div>
     </dialog>
   }

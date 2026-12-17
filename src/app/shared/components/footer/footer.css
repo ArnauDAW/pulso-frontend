@@ -330,3 +330,24 @@
   }
 }
 
+
+.footer-note {
+  opacity: 0.7;
+}
+
+/* «Instalar la app»: un botón que parece un enlace más de la lista */
+.footer-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.footer-link:hover,
+.footer-link:focus-visible {
+  color: #fff;
+}

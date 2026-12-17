@@ -16,14 +16,26 @@ interface BeforeInstallPromptEvent extends Event {
 export type InstallMode = 'prompt' | 'ios' | 'installed' | 'manual';
 
 /**
- * Estado de instalación de la PWA. Se crea al arrancar la app para no perder el evento
- * beforeinstallprompt, que el navegador lanza una sola vez.
+ * Estado de instalación de la PWA, compartido por el aviso flotante, la portada y el pie.
+ * Se crea al arrancar la app para no perder el evento beforeinstallprompt, que el
+ * navegador lanza una sola vez.
  */
 @Injectable({ providedIn: 'root' })
 export class PwaInstall {
   private installEvent: BeforeInstallPromptEvent | null = null;
 
   readonly mode = signal<InstallMode>('manual');
+  /** Ventana con las instrucciones paso a paso (iPhone y Android). */
+  readonly guideOpen = signal(false);
+  /** Sistema del dispositivo, para abrir la guía en la pestaña que toca. */
+  readonly platform: 'ios' | 'android' | 'desktop' =
+    typeof navigator === 'undefined'
+      ? 'desktop'
+      : isIos()
+        ? 'ios'
+        : /Android/i.test(navigator.userAgent)
+          ? 'android'
+          : 'desktop';
 
   constructor() {
     if (typeof window === 'undefined') return;

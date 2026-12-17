@@ -1,5 +1,5 @@
 @if (!hidden) {
-  <footer class="footer">
+  <footer class="footer" id="contacto">
     @let b = business.settings();
 
     <!-- LLAMADA A EMPEZAR (solo para visitantes): franja de color con la línea de pulso de la marca -->
@@ -56,6 +56,9 @@
               <li><a routerLink="/entrenar">{{ 'Mis rutinas' | t }}</a></li>
             }
             <li><a routerLink="/panel">{{ 'Mi cuenta' | t }}</a></li>
+            @if (pwa.mode() !== 'installed') {
+              <li><button type="button" class="footer-link" (click)="pwa.guideOpen.set(true)">{{ 'Instalar la app' | t }}</button></li>
+            }
           </ul>
         </nav>
 
@@ -94,7 +97,12 @@
       </div>
 
       <div class="footer-bottom">
-        <p class="footer-copyright">© {{ year }} {{ business.name() }}</p>
+        <p class="footer-copyright">
+          © {{ year }} {{ business.name() }}
+          @if (business.defaultBrand()) {
+            <span class="footer-note">· {{ 'Proyecto académico: el gimnasio y sus datos de contacto son inventados.' | t }}</span>
+          }
+        </p>
         <nav class="footer-legal" [attr.aria-label]="'Información legal' | t">
           <a routerLink="/politica-de-cookies">{{ 'Cookies' | t }}</a>
           <a routerLink="/politica-de-privacidad">{{ 'Privacidad' | t }}</a>
